@@ -4,6 +4,22 @@
 
 ### Added
 
+- Add
+  [`list_sp_list_item_versions()`](https://elipousson.github.io/sharepointr/reference/list_sp_list_item_versions.md)
+  and
+  [`get_sp_list_item_version()`](https://elipousson.github.io/sharepointr/reference/list_sp_list_item_versions.md)
+  to list or get the versions of a SharePoint list item as a data frame,
+  with the field values from each version. Arguments mirror
+  [`list_sp_item_versions()`](https://elipousson.github.io/sharepointr/reference/list_sp_item_versions.md)
+  (`n`, `modified_between`, `item_cols`, `version_cols`,
+  `as_data_frame`) and add `fields` (all, none, or selected internal
+  column names, which are sent to the API with `$select`),
+  `system_fields` (system fields such as `Modified` are dropped by
+  default), and `display_names` (use column display names for the field
+  columns). Multi-value fields are list columns and person and lookup
+  fields are `LookupId` columns. Helpers shared with the item version
+  functions (paging, date filtering, sorting, and flattening nested
+  lists) moved to `R/utils-versions.R`. (2026-12-03)
 - [`create_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
   [`update_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
   [`update_sp_list_item()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),

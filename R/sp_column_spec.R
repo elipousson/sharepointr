@@ -234,7 +234,6 @@ sp_column_prop_hints <- c(
 #' @param x A named list of columnDefinition properties.
 #' @param ... Must be empty.
 #' @param allow_custom If `TRUE` (default), allow a `custom` element.
-#' @inheritParams rlang::args_error_context
 #' @returns The validated column definition `x` with `choices` converted to a
 #'   character vector and formulas normalized.
 #' @seealso

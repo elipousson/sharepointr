@@ -114,7 +114,6 @@
 #'   `views` element. If `FALSE`, views are skipped.
 #' @param folders If `TRUE` (default), compare folders if the definition has a
 #'   `folders` element. If `FALSE`, folders are skipped.
-#' @inheritParams rlang::args_error_context
 #' @returns [compare_sp_list()] returns a data frame with one row per added or
 #'   deleted column or view and one row per changed property, with columns:
 #'

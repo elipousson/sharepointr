@@ -860,7 +860,6 @@ create_column_definition_list <- function(
 #' @param value Value used as default value.
 #' @param allow_null If `TRUE`, return `NULL` if both `value` and `formula` are
 #' `NULL`.
-#' @inheritParams rlang::args_error_context
 #' @keywords lists internal
 #' @examples
 #' get_column_default("Missing")

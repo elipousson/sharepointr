@@ -8,6 +8,7 @@ delete_sp_item(
   path = NULL,
   confirm = TRUE,
   by_item = FALSE,
+  permanent = FALSE,
   ...,
   item_id = NULL,
   item_url = NULL,
@@ -33,6 +34,11 @@ is not interactive, the function will error.}
 may need to set \code{by_item = TRUE} to delete the contents of a folder
 depending on the policies set up by your SharePoint administrator policies.
 Note, that this method can be slow for large folders.}
+
+\item{permanent}{If \code{TRUE}, also permanently delete the item from the site
+recycle bin so it can't be restored with \code{\link[=restore_sp_recycle_bin_items]{restore_sp_recycle_bin_items()}}.
+This uses the SharePoint REST API and requires a delegated (user) login.
+Defaults to \code{FALSE}, which moves the item to the recycle bin.}
 
 \item{...}{
   Arguments passed on to \code{\link{get_sp_item}}
@@ -79,5 +85,8 @@ editing. Close the file and try deleting the item again.
 
 If you get the error: "Request was cancelled by event received. If attempting
 to delete a non-empty folder, it's possible that it's on hold." set \code{by_item = TRUE} and try again.
+}
+\seealso{
+\code{\link[=list_sp_recycle_bin]{list_sp_recycle_bin()}}
 }
 \keyword{items}

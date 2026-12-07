@@ -107,35 +107,31 @@ sp_list_web_url <- function(sp_list, call = caller_env()) {
   site[["webUrl"]]
 }
 
-#' Perform a SharePoint REST API request for a list
+#' Perform a SharePoint REST API request for a site web
 #'
-#' @param path Path relative to `{site}/_api/web/lists(guid'{id}')/`.
+#' @param ms_obj Any Microsoft365R object with a delegated `token`.
+#' @param web_url URL of the SharePoint web (site) the request is sent to.
+#' @param path Path relative to `{web_url}/_api/`.
 #' @param body Optional named list sent as JSON.
 #' @param merge If `TRUE`, send a MERGE request (an update).
 #' @returns The parsed response body (or `NULL` for an empty response).
 #' @noRd
-sp_list_rest_request <- function(
-  sp_list,
+sp_web_rest_request <- function(
+  ms_obj,
+  web_url,
   path = NULL,
   method = "GET",
   body = NULL,
   merge = FALSE,
   call = caller_env()
 ) {
-  check_ms_obj(sp_list, "ms_list", call = call)
-
-  web_url <- sp_list_web_url(sp_list, call = call)
   url_parts <- httr2::url_parse(web_url)
   host <- paste0(url_parts[["scheme"]], "://", url_parts[["hostname"]])
-  token <- sp_rest_token(sp_list, host = host, call = call)
+  token <- sp_rest_token(ms_obj, host = host, call = call)
 
-  url <- paste0(
-    sub("/$", "", web_url),
-    "/_api/web/lists(guid'",
-    sp_list[["properties"]][["id"]],
-    "')",
-    if (!is.null(path)) paste0("/", path)
-  )
+  url <- paste0(sub("/$", "", web_url), "/_api", if (!is.null(path)) {
+    paste0("/", path)
+  })
 
   req <- httr2::request(url) |>
     httr2::req_auth_bearer_token(token) |>
@@ -185,6 +181,37 @@ sp_list_rest_request <- function(
   }
 
   resp_body
+}
+
+#' Perform a SharePoint REST API request for a list
+#'
+#' @param path Path relative to `{site}/_api/web/lists(guid'{id}')/`.
+#' @inheritParams sp_web_rest_request
+#' @noRd
+sp_list_rest_request <- function(
+  sp_list,
+  path = NULL,
+  method = "GET",
+  body = NULL,
+  merge = FALSE,
+  call = caller_env()
+) {
+  check_ms_obj(sp_list, "ms_list", call = call)
+
+  sp_web_rest_request(
+    sp_list,
+    web_url = sp_list_web_url(sp_list, call = call),
+    path = paste0(
+      "web/lists(guid'",
+      sp_list[["properties"]][["id"]],
+      "')",
+      if (!is.null(path)) paste0("/", path)
+    ),
+    method = method,
+    body = body,
+    merge = merge,
+    call = call
+  )
 }
 
 #' Update a list field with the SharePoint REST API

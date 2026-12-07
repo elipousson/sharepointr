@@ -548,15 +548,21 @@ sp_drive_item_list <- function(item) {
 #'   may need to set `by_item = TRUE` to delete the contents of a folder
 #'   depending on the policies set up by your SharePoint administrator policies.
 #'   Note, that this method can be slow for large folders.
+#' @param permanent If `TRUE`, also permanently delete the item from the site
+#'   recycle bin so it can't be restored with [restore_sp_recycle_bin_items()].
+#'   This uses the SharePoint REST API and requires a delegated (user) login.
+#'   Defaults to `FALSE`, which moves the item to the recycle bin.
 #' @inheritDotParams get_sp_item -properties
 #' @inheritParams download_sp_item
 #' @returns Invisibly returns `NULL`.
+#' @seealso [list_sp_recycle_bin()]
 #' @keywords items
 #' @export
 delete_sp_item <- function(
   path = NULL,
   confirm = TRUE,
   by_item = FALSE,
+  permanent = FALSE,
   ...,
   item_id = NULL,
   item_url = NULL,
@@ -582,6 +588,7 @@ delete_sp_item <- function(
     )
 
   check_ms_obj(item, "ms_drive_item", call = call)
+  check_bool(permanent, call = call)
 
   if (!is_interactive() && is_true(confirm)) {
     cli_abort(
@@ -590,7 +597,17 @@ delete_sp_item <- function(
     )
   }
 
-  withCallingHandlers(
+  if (permanent) {
+    # Look up the recycle bin location before the item is deleted
+    server_path <- sp_server_path(item[["properties"]][["webUrl"]])
+    site_url <- sp_drive_id_site_url(
+      item[["token"]],
+      item[["properties"]][["parentReference"]][["driveId"]],
+      call = call
+    )
+  }
+
+  result <- withCallingHandlers(
     item$delete(confirm = confirm, by_item = by_item),
     error = function(cnd) {
       cli_abort(
@@ -599,6 +616,32 @@ delete_sp_item <- function(
       )
     }
   )
+
+  if (!permanent) {
+    return(result)
+  }
+
+  id <- sp_find_recycle_bin_id(item, site_url, server_path, call = call)
+
+  if (is.null(id)) {
+    cli_warn(
+      "Can't find {.path {server_path}} in the recycle bin to permanently
+      delete it.",
+      call = call
+    )
+    return(invisible(NULL))
+  }
+
+  sp_web_rest_request(
+    item,
+    web_url = site_url,
+    path = "web/RecycleBin/DeleteByIds",
+    method = "POST",
+    body = list(ids = list(id)),
+    call = call
+  )
+
+  invisible(NULL)
 }
 
 #' Download one or more items from SharePoint to a file or folder

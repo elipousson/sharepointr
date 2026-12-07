@@ -891,3 +891,7 @@ sp_dir_create <- function(
 
   invisible(path)
 }
+
+#' @rdname sp_dir_info
+#' @export
+list_sp_drive_items <- sp_dir_info

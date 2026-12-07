@@ -176,6 +176,23 @@ drive), <code>type</code> ("file", "folder", or "list item"), <code>size</code>,
 and <code>deleted_date</code>, sorted with the most recently deleted items first. The
 restore and delete functions invisibly return the IDs of the items.</p>
     </div>
+    <div class="section level2">
+    <h2 id="whose-deleted-items-are-listed">Whose deleted items are listed<a class="anchor" aria-label="anchor" href="#whose-deleted-items-are-listed"></a></h2>
+
+
+<p><code>list_sp_recycle_bin()</code> only reads the first-stage (site) recycle bin. For
+most users, this only includes items that <em>they</em> deleted. Items deleted by
+other people can only be seen by a site collection administrator, who can
+also read the second-stage recycle bin (not supported by these functions).</p>
+<p>Being a site owner (for example, a member of the "Owners" group for a
+Microsoft 365 group-connected site) does <strong>not</strong> make you a site collection
+administrator. To check, look for <code>IsSiteAdmin</code> in the response from
+<code>&lt;site URL&gt;/_api/web/currentUser</code>. If you aren't a site collection
+administrator, items deleted by others are not listed (without an error) and
+requests for the second-stage recycle bin fail with HTTP 403. A SharePoint
+administrator can add you as a site collection administrator in the
+SharePoint admin center (Active sites &gt; Membership &gt; Site admins).</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

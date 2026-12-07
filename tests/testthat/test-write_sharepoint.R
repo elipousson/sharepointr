@@ -45,10 +45,7 @@ test_that("upload_sp_item uploads a file, blocks overwrite, then allows it", {
   dest_path <- NULL
   withr::defer({
     if (!is.null(dest_path)) {
-      try(
-        delete_sp_item(path = dest_path, drive = drive, confirm = FALSE),
-        silent = TRUE
-      )
+      sp_test_delete(dest_path, drive)
     }
   })
 
@@ -106,10 +103,7 @@ test_that("upload_sp_items uploads multiple files", {
   withr::defer({
     if (!is.null(dest_paths)) {
       for (path in dest_paths) {
-        try(
-          delete_sp_item(path = path, drive = drive, confirm = FALSE),
-          silent = TRUE
-        )
+        sp_test_delete(path, drive)
       }
     }
   })
@@ -152,10 +146,7 @@ test_that("write_sharepoint writes an object to file, uploads it, and blocks ove
   dest_path <- sp_url_as_src_dest(url = test_dir_url, src = file_name)
 
   withr::defer({
-    try(
-      delete_sp_item(path = dest_path, drive = drive, confirm = FALSE),
-      silent = TRUE
-    )
+    sp_test_delete(dest_path, drive)
   })
 
   local_dir <- withr::local_tempdir()

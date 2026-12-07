@@ -74,6 +74,45 @@ skip_if_no_ms_graph_credentials <- function() {
   )
 }
 
+#' Permanently delete a test fixture from SharePoint
+#'
+#' Deletes the item and any items under it that were deleted earlier in the
+#' test (e.g. by a move or overwrite), so nothing is left in the recycle bin.
+#' Errors are ignored so cleanup never fails a test.
+sp_test_delete <- function(path, drive) {
+  try(
+    delete_sp_item(
+      path = path,
+      drive = drive,
+      confirm = FALSE,
+      permanent = TRUE
+    ),
+    silent = TRUE
+  )
+
+  try(
+    {
+      parent <- dirname(path)
+      parent <- if (parent == ".") NULL else parent
+      bin <- rbind(
+        list_sp_recycle_bin(
+          parent,
+          filter = sprintf("LeafName eq '%s'", gsub("'", "''", basename(path))),
+          recurse = FALSE,
+          drive = drive
+        ),
+        list_sp_recycle_bin(path, drive = drive)
+      )
+      if (nrow(bin) > 0) {
+        delete_sp_recycle_bin_items(bin, confirm = FALSE, drive = drive)
+      }
+    },
+    silent = TRUE
+  )
+
+  invisible(NULL)
+}
+
 skip_if_no_ms_site <- function(url) {
   url_parts <- sp_url_parse(url)
   site_url <- url_parts[["site_url"]]

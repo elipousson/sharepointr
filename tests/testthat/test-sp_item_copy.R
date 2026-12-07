@@ -41,10 +41,7 @@ test_that("sp_item_copy, sp_item_move, sp_dir_copy, and sp_dir_move work", {
   root <- paste0("General/", marker)
 
   withr::defer(
-    try(
-      delete_sp_item(path = root, drive = drive, confirm = FALSE),
-      silent = TRUE
-    )
+    sp_test_delete(root, drive)
   )
 
   sp_dir_create(c(root, paste0(root, "/a"), paste0(root, "/b")), drive = drive)

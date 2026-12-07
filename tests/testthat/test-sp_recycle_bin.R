@@ -34,7 +34,9 @@ mock_drive <- function() {
 
 test_that("sp_server_path() decodes the URL path", {
   expect_identical(
-    sp_server_path("https://example.sharepoint.com/sites/test/Shared%20Documents"),
+    sp_server_path(
+      "https://example.sharepoint.com/sites/test/Shared%20Documents"
+    ),
     "sites/test/Shared Documents"
   )
 })
@@ -54,7 +56,9 @@ test_that("sp_recycle_bin_as_data_frame() parses recycle bin items", {
 test_that("list_sp_recycle_bin() filters on the drive path", {
   requested <- NULL
   local_mocked_bindings(
-    sp_drive_site_url = function(...) "https://example.sharepoint.com/sites/test",
+    sp_drive_site_url = function(...) {
+      "https://example.sharepoint.com/sites/test"
+    },
     sp_web_rest_request = function(ms_obj, web_url, path, ...) {
       requested <<- path
       list(value = bin_value)
@@ -68,7 +72,11 @@ test_that("list_sp_recycle_bin() filters on the drive path", {
     "startswith(DirName,'sites/test/Shared Documents/sub/')",
     fixed = TRUE
   )
-  expect_match(utils::URLdecode(requested), "DirName eq 'sites/test/Shared Documents/sub'", fixed = TRUE)
+  expect_match(
+    utils::URLdecode(requested),
+    "DirName eq 'sites/test/Shared Documents/sub'",
+    fixed = TRUE
+  )
 
   list_sp_recycle_bin(recurse = FALSE, drive = mock_drive())
   expect_no_match(requested, "startswith")
@@ -77,7 +85,9 @@ test_that("list_sp_recycle_bin() filters on the drive path", {
 test_that("list_sp_recycle_bin() uses filter and n", {
   requested <- NULL
   local_mocked_bindings(
-    sp_drive_site_url = function(...) "https://example.sharepoint.com/sites/test",
+    sp_drive_site_url = function(...) {
+      "https://example.sharepoint.com/sites/test"
+    },
     sp_web_rest_request = function(ms_obj, web_url, path, ...) {
       requested <<- utils::URLdecode(path)
       list(value = bin_value)
@@ -98,7 +108,9 @@ test_that("list_sp_recycle_bin() uses filter and n", {
 test_that("restore and delete send the item IDs", {
   calls <- list()
   local_mocked_bindings(
-    sp_drive_site_url = function(...) "https://example.sharepoint.com/sites/test",
+    sp_drive_site_url = function(...) {
+      "https://example.sharepoint.com/sites/test"
+    },
     sp_web_rest_request = function(ms_obj, web_url, path, method, body, ...) {
       calls[[length(calls) + 1]] <<- list(path = path, body = body)
       NULL
@@ -113,7 +125,11 @@ test_that("restore and delete send the item IDs", {
   expect_length(calls[[2]]$body$ids, 50)
 
   calls <- list()
-  delete_sp_recycle_bin_items(ids = "id-1", confirm = FALSE, drive = mock_drive())
+  delete_sp_recycle_bin_items(
+    ids = "id-1",
+    confirm = FALSE,
+    drive = mock_drive()
+  )
   expect_identical(calls[[1]]$path, "web/RecycleBin/DeleteByIds")
   expect_identical(calls[[1]]$body, list(ids = list("id-1")))
 })
@@ -132,4 +148,47 @@ test_that("restore and delete check their inputs", {
     delete_sp_recycle_bin_items(ids = "x", drive = mock_drive()),
     "interactive"
   )
+})
+
+test_that("sp_item_server_path() builds the path from the parent and name", {
+  local_mocked_bindings(
+    sp_drive_id_info = function(...) {
+      list(
+        site_url = "https://example.sharepoint.com/sites/test",
+        server_path = "sites/test/Shared Documents"
+      )
+    }
+  )
+
+  item <- list(
+    token = NULL,
+    properties = list(
+      name = "file.csv",
+      parentReference = list(
+        driveId = "drive-1",
+        path = "/drives/drive-1/root:/General/My%20Folder"
+      )
+    )
+  )
+  expect_identical(
+    sp_item_server_path(item),
+    "sites/test/Shared Documents/General/My Folder/file.csv"
+  )
+
+  item$properties$parentReference$path <- "/drives/drive-1/root:"
+  expect_identical(
+    sp_item_server_path(item),
+    "sites/test/Shared Documents/file.csv"
+  )
+})
+
+test_that("sp_find_recycle_bin_id() returns NULL if there is no match", {
+  local_mocked_bindings(
+    sp_web_rest_request = function(...) list(value = list())
+  )
+  expect_null(sp_find_recycle_bin_id(
+    NULL,
+    "https://example.sharepoint.com",
+    "a/b.txt"
+  ))
 })

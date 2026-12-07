@@ -599,7 +599,7 @@ delete_sp_item <- function(
 
   if (permanent) {
     # Look up the recycle bin location before the item is deleted
-    server_path <- sp_server_path(item[["properties"]][["webUrl"]])
+    server_path <- sp_item_server_path(item, call = call)
     site_url <- sp_drive_id_site_url(
       item[["token"]],
       item[["properties"]][["parentReference"]][["driveId"]],

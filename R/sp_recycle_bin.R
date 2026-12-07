@@ -324,8 +324,8 @@ sp_server_path <- function(url) {
   utils::URLdecode(sub("^/+|/+$", "", path))
 }
 
-# Cache of site URLs keyed by drive ID
-sp_drive_site_urls <- new.env(parent = emptyenv())
+# Cache of site URLs and server-relative library paths keyed by drive ID
+sp_drive_infos <- new.env(parent = emptyenv())
 
 #' Get the URL of the SharePoint site (web) that a drive belongs to
 #' @noRd
@@ -338,7 +338,13 @@ sp_drive_site_url <- function(drive, call = caller_env()) {
 }
 
 sp_drive_id_site_url <- function(token, drive_id, call = caller_env()) {
-  cached <- sp_drive_site_urls[[drive_id]]
+  sp_drive_id_info(token, drive_id, call = call)[["site_url"]]
+}
+
+#' Get the site URL and server-relative library path for a drive ID
+#' @noRd
+sp_drive_id_info <- function(token, drive_id, call = caller_env()) {
+  cached <- sp_drive_infos[[drive_id]]
 
   if (!is.null(cached)) {
     return(cached)
@@ -347,7 +353,7 @@ sp_drive_id_site_url <- function(token, drive_id, call = caller_env()) {
   root <- AzureGraph::call_graph_endpoint(
     token,
     paste0("drives/", drive_id, "/root"),
-    options = list(`$select` = "sharepointIds")
+    options = list(`$select` = "sharepointIds,webUrl")
   )
 
   site_url <- root[["sharepointIds"]][["siteUrl"]]
@@ -359,8 +365,39 @@ sp_drive_id_site_url <- function(token, drive_id, call = caller_env()) {
     )
   }
 
-  sp_drive_site_urls[[drive_id]] <- site_url
-  site_url
+  info <- list(
+    site_url = site_url,
+    server_path = sp_server_path(root[["webUrl"]])
+  )
+  sp_drive_infos[[drive_id]] <- info
+  info
+}
+
+#' Get the server-relative path of a drive item
+#'
+#' Built from the item parent path and name rather than the item `webUrl`,
+#' which is a `Doc.aspx` URL for some file types.
+#' @noRd
+sp_item_server_path <- function(item, call = caller_env()) {
+  props <- item[["properties"]]
+  info <- sp_drive_id_info(
+    item[["token"]],
+    props[["parentReference"]][["driveId"]],
+    call = call
+  )
+
+  parent <- sub(
+    "^.*root:/?",
+    "",
+    props[["parentReference"]][["path"]] %||% ""
+  )
+
+  paste(
+    c(info[["server_path"]], utils::URLdecode(parent), props[["name"]])[
+      c(TRUE, nzchar(parent), TRUE)
+    ],
+    collapse = "/"
+  )
 }
 
 #' Find the recycle bin entry for an item that was just deleted
@@ -392,6 +429,10 @@ sp_find_recycle_bin_id <- function(
     ),
     call = call
   )
+
+  if (length(body[["value"]]) == 0) {
+    return(NULL)
+  }
 
   body[["value"]][[1]][["Id"]]
 }

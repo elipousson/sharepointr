@@ -24,10 +24,7 @@ test_that("update_sp_item_properties updates fields and renames an item", {
   root <- paste0("General/", marker)
 
   withr::defer(
-    try(
-      delete_sp_item(path = root, drive = drive, confirm = FALSE),
-      silent = TRUE
-    )
+    sp_test_delete(root, drive)
   )
 
   sp_dir_create(root, drive = drive)

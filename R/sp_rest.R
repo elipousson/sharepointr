@@ -129,9 +129,13 @@ sp_web_rest_request <- function(
   host <- paste0(url_parts[["scheme"]], "://", url_parts[["hostname"]])
   token <- sp_rest_token(ms_obj, host = host, call = call)
 
-  url <- paste0(sub("/$", "", web_url), "/_api", if (!is.null(path)) {
-    paste0("/", path)
-  })
+  url <- paste0(
+    sub("/$", "", web_url),
+    "/_api",
+    if (!is.null(path)) {
+      paste0("/", path)
+    }
+  )
 
   req <- httr2::request(url) |>
     httr2::req_auth_bearer_token(token) |>

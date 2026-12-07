@@ -264,7 +264,9 @@ sp_list_item_versions_options <- function(fields = TRUE) {
     return(list())
   }
 
-  list(`$expand` = paste0("fields($select=", paste(fields, collapse = ","), ")"))
+  list(
+    `$expand` = paste0("fields($select=", paste(fields, collapse = ","), ")")
+  )
 }
 
 # Version columns that are always returned

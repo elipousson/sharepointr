@@ -21,6 +21,21 @@
 #' requires a delegated (user) login, like the other functions that use the
 #' REST API.
 #'
+#' @section Whose deleted items are listed:
+#' [list_sp_recycle_bin()] only reads the first-stage (site) recycle bin. For
+#' most users, this only includes items that *they* deleted. Items deleted by
+#' other people can only be seen by a site collection administrator, who can
+#' also read the second-stage recycle bin (not supported by these functions).
+#'
+#' Being a site owner (for example, a member of the "Owners" group for a
+#' Microsoft 365 group-connected site) does **not** make you a site collection
+#' administrator. To check, look for `IsSiteAdmin` in the response from
+#' `<site URL>/_api/web/currentUser`. If you aren't a site collection
+#' administrator, items deleted by others are not listed (without an error) and
+#' requests for the second-stage recycle bin fail with HTTP 403. A SharePoint
+#' administrator can add you as a site collection administrator in the
+#' SharePoint admin center (Active sites > Membership > Site admins).
+#'
 #' @inheritParams sp_dir_info
 #' @param path Path to a folder in the drive. If `NULL` (default), items deleted
 #'   from the entire drive are listed.

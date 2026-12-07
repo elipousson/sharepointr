@@ -99,6 +99,23 @@ document libraries so these functions use the SharePoint REST API. This
 requires a delegated (user) login, like the other functions that use the
 REST API.
 }
+\section{Whose deleted items are listed}{
+
+\code{\link[=list_sp_recycle_bin]{list_sp_recycle_bin()}} only reads the first-stage (site) recycle bin. For
+most users, this only includes items that \emph{they} deleted. Items deleted by
+other people can only be seen by a site collection administrator, who can
+also read the second-stage recycle bin (not supported by these functions).
+
+Being a site owner (for example, a member of the "Owners" group for a
+Microsoft 365 group-connected site) does \strong{not} make you a site collection
+administrator. To check, look for \code{IsSiteAdmin} in the response from
+\verb{<site URL>/_api/web/currentUser}. If you aren't a site collection
+administrator, items deleted by others are not listed (without an error) and
+requests for the second-stage recycle bin fail with HTTP 403. A SharePoint
+administrator can add you as a site collection administrator in the
+SharePoint admin center (Active sites > Membership > Site admins).
+}
+
 \examples{
 drive_url <- "<link to SharePoint document library>"
 

@@ -58,6 +58,7 @@ respond to a prompt: "Do you really want to delete the drive item ...?
 <span>  path <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  confirm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  by_item <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  permanent <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  item_id <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  item_url <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -92,6 +93,13 @@ is not interactive, the function will error.</p></dd>
 may need to set <code>by_item = TRUE</code> to delete the contents of a folder
 depending on the policies set up by your SharePoint administrator policies.
 Note, that this method can be slow for large folders.</p></dd>
+
+
+<dt id="arg-permanent">permanent<a class="anchor" aria-label="anchor" href="#arg-permanent"></a></dt>
+<dd><p>If <code>TRUE</code>, also permanently delete the item from the site
+recycle bin so it can't be restored with <code><a href="sp_recycle_bin.html">restore_sp_recycle_bin_items()</a></code>.
+This uses the SharePoint REST API and requires a delegated (user) login.
+Defaults to <code>FALSE</code>, which moves the item to the recycle bin.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -149,6 +157,10 @@ you or another user may have the file or a file within the directory open for
 editing. Close the file and try deleting the item again.</p>
 <p>If you get the error: "Request was cancelled by event received. If attempting
 to delete a non-empty folder, it's possible that it's on hold." set <code>by_item = TRUE</code> and try again.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p><code><a href="sp_recycle_bin.html">list_sp_recycle_bin()</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

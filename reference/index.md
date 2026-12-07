@@ -108,6 +108,7 @@
   : Create SharePoint folders
 - [`sp_dir_info()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md)
   [`sp_dir_ls()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md)
+  [`list_sp_drive_items()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md)
   : List SharePoint files and folders
 - [`get_sp_drive()`](https://elipousson.github.io/sharepointr/reference/sp_drive.md)
   [`cache_sp_drive()`](https://elipousson.github.io/sharepointr/reference/sp_drive.md)
@@ -143,6 +144,11 @@
   : Get a SharePoint plan or list SharePoint plans
 - [`list_sp_plan_buckets()`](https://elipousson.github.io/sharepointr/reference/sp_plan_bucket.md)
   : List SharePoint planner buckets
+- [`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md)
+  [`restore_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md)
+  [`delete_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md)
+  : List, restore, and permanently delete items in the SharePoint
+  recycle bin
 - [`get_sp_site()`](https://elipousson.github.io/sharepointr/reference/sp_site.md)
   [`cache_sp_site()`](https://elipousson.github.io/sharepointr/reference/sp_site.md)
   : Get a SharePoint site or set a default SharePoint site

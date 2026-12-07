@@ -47,6 +47,25 @@ sp_dir_ls(
   perl = FALSE,
   .batch = getOption("sharepointr.batch", TRUE)
 )
+
+list_sp_drive_items(
+  path = NULL,
+  ...,
+  info = "partial",
+  select = NULL,
+  full_names = TRUE,
+  pagesize = 1000,
+  drive_name = NULL,
+  drive_id = NULL,
+  drive = NULL,
+  recurse = FALSE,
+  sort = "name-asc",
+  type = "any",
+  regexp = NULL,
+  invert = FALSE,
+  perl = FALSE,
+  .batch = getOption("sharepointr.batch", TRUE)
+)
 ```
 
 ## Arguments

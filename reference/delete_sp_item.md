@@ -12,6 +12,7 @@ delete_sp_item(
   path = NULL,
   confirm = TRUE,
   by_item = FALSE,
+  permanent = FALSE,
   ...,
   item_id = NULL,
   item_url = NULL,
@@ -46,6 +47,14 @@ delete_sp_item(
   to set `by_item = TRUE` to delete the contents of a folder depending
   on the policies set up by your SharePoint administrator policies.
   Note, that this method can be slow for large folders.
+
+- permanent:
+
+  If `TRUE`, also permanently delete the item from the site recycle bin
+  so it can't be restored with
+  [`restore_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md).
+  This uses the SharePoint REST API and requires a delegated (user)
+  login. Defaults to `FALSE`, which moves the item to the recycle bin.
 
 - ...:
 
@@ -108,3 +117,7 @@ again.
 If you get the error: "Request was cancelled by event received. If
 attempting to delete a non-empty folder, it's possible that it's on
 hold." set `by_item = TRUE` and try again.
+
+## See also
+
+[`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md)

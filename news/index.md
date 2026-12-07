@@ -5,6 +5,22 @@
 ### Added
 
 - Add
+  [`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
+  [`restore_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
+  and
+  [`delete_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md)
+  to list, restore, and permanently delete items in the site
+  (first-stage) recycle bin of a document library, and a `permanent`
+  argument to
+  [`delete_sp_item()`](https://elipousson.github.io/sharepointr/reference/delete_sp_item.md)
+  to skip the recycle bin. The Microsoft Graph API only supports the
+  recycle bin for SharePoint Embedded so these use the SharePoint REST
+  API (a delegated login is required).
+  [`list_sp_drive_items()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md)
+  is a new alias for
+  [`sp_dir_info()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md).
+  (2026-12-07)
+- Add
   [`list_sp_list_item_versions()`](https://elipousson.github.io/sharepointr/reference/list_sp_list_item_versions.md)
   and
   [`get_sp_list_item_version()`](https://elipousson.github.io/sharepointr/reference/list_sp_list_item_versions.md)

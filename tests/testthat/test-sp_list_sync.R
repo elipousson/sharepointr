@@ -691,8 +691,7 @@ test_that("diff_column_definition returns only changed properties", {
 
 test_that("sync_sp_list updates a live list", {
   skip_if_not_installed("yaml12")
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   definition <- as_sp_list_definition(
     list(
@@ -727,12 +726,7 @@ test_that("sync_sp_list updates a live list", {
     create_sp_list(definition = definition, site_url = test_site_url)
   )
 
-  withr::defer(
-    try(
-      suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   # A new list matches its definition (including the Title display name and
   # the calculated column) except for validation, which can't be read with
@@ -866,8 +860,7 @@ test_that("sync_sp_list updates a live list", {
 })
 
 test_that("sync_sp_list updates views on a live list", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   definition <- as_sp_list_definition(list(
     displayName = sp_test_marker("sync-views"),
@@ -886,12 +879,7 @@ test_that("sync_sp_list updates views on a live list", {
     create_sp_list(definition = definition, site_url = test_site_url)
   )
 
-  withr::defer(
-    try(
-      suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   expect_identical(nrow(compare_sp_list(definition, sp_list = sp_list)), 0L)
 

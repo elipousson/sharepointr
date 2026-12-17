@@ -81,9 +81,7 @@ test_that("get_sp_list_column works", {
 })
 
 test_that("create_sp_list, update_sp_list, and delete_sp_list work", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   list_name <- sp_test_marker("create-list")
 
@@ -101,15 +99,7 @@ test_that("create_sp_list, update_sp_list, and delete_sp_list work", {
 
   expect_s3_class(sp_list, "ms_list")
 
-  withr::defer(
-    try(
-      delete_sp_list(
-        sp_list = sp_list,
-        confirm = FALSE
-      ),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   expect_identical(sp_list[["properties"]][["displayName"]], list_name)
 
@@ -141,9 +131,7 @@ test_that("create_sp_list, update_sp_list, and delete_sp_list work", {
 })
 
 test_that("create_sp_list_column, update_sp_list_column, and delete_sp_list_column work", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   list_name <- sp_test_marker("list-column")
 
@@ -153,15 +141,7 @@ test_that("create_sp_list_column, update_sp_list_column, and delete_sp_list_colu
     site_url = test_site_url
   )
 
-  withr::defer(
-    try(
-      delete_sp_list(
-        sp_list = sp_list,
-        confirm = FALSE
-      ),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   create_sp_list_column(
     sp_list = sp_list,

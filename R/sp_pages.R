@@ -45,7 +45,7 @@ list_sp_pages <- function(
   sp_pages[["value"]] |>
     ms_obj_list_as_data_frame(
       obj_col = "ms_page",
-      keep_list_cols = "createdBy",
+      keep_list_cols = c("createdBy", "lastModifiedBy"),
       .error_call = call
     )
 }

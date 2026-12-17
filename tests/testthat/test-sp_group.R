@@ -1,7 +1,5 @@
 test_that("get_sp_group works", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-ALL/"
-
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_site()
 
   sp_group <- get_sp_group(
     site_url = test_site_url

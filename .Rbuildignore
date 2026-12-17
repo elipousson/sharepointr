@@ -10,3 +10,4 @@
 ^vignettes/articles$
 ^dev$
 ^TODO\.md$
+^\.Renviron$

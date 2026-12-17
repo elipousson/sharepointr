@@ -388,8 +388,7 @@ test_that("create_sp_list_definition_views creates views and sets the default vi
 })
 
 test_that("list view functions work with a live list", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   sp_list <- suppressMessages(
     create_sp_list(
@@ -404,12 +403,7 @@ test_that("list view functions work with a live list", {
     )
   )
 
-  withr::defer(
-    try(
-      suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   views <- list_sp_list_views(sp_list)
   expect_identical(views[["Title"]], "All Items")
@@ -472,8 +466,7 @@ test_that("list view functions work with a live list", {
 
 test_that("create_sp_list and write_sp_list_yaml support definition views", {
   skip_if_not_installed("yaml12")
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   definition <- as_sp_list_definition(list(
     displayName = sp_test_marker("definition-views"),
@@ -499,12 +492,7 @@ test_that("create_sp_list and write_sp_list_yaml support definition views", {
     create_sp_list(definition = definition, site_url = test_site_url)
   )
 
-  withr::defer(
-    try(
-      suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   views <- list_sp_list_views(sp_list)
   expect_setequal(views[["Title"]], c("All Items", "Active"))

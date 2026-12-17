@@ -55,8 +55,7 @@ test_that("create_sp_list errors for folders in a list definition", {
 
 test_that("create_sp_drive creates a library with columns, views, and folders", {
   skip_if_not_installed("yaml12")
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_write()
 
   definition <- as_sp_list_definition(list(
     displayName = sp_test_marker("drive"),
@@ -82,12 +81,7 @@ test_that("create_sp_drive creates a library with columns, views, and folders", 
 
   sp_list <- sp_drive_list(drive)
 
-  withr::defer(
-    try(
-      suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),
-      silent = TRUE
-    )
-  )
+  withr::defer(sp_test_delete_list(sp_list))
 
   expect_s3_class(drive, "ms_drive")
   expect_identical(drive[["properties"]][["name"]], definition[["displayName"]])
@@ -156,13 +150,10 @@ test_that("create_sp_drive creates a library with columns, views, and folders", 
 })
 
 test_that("delete_sp_drive won't delete the default library", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-CIP/"
-  skip_if_no_ms_site(test_site_url)
+  # A write test: if the check ever broke, this would delete the library
+  test_site_url <- skip_if_no_test_write()
 
-  drive <- suppressMessages(get_sp_drive(
-    drive_name = "Documents",
-    site_url = test_site_url
-  ))
+  drive <- suppressMessages(get_sp_drive(site_url = test_site_url))
 
   expect_error(
     delete_sp_drive(drive = drive, confirm = FALSE),

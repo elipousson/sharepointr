@@ -1,7 +1,5 @@
 test_that("list_sp_site_user_info works", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-ALL/"
-
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_site()
 
   user_info <- list_sp_site_user_info(
     site_url = test_site_url

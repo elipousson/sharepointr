@@ -1,7 +1,5 @@
 test_that("sp_drive functions work", {
-  test_site_url <- "https://bmore.sharepoint.com/sites/DOP-ALL/"
-
-  skip_if_no_ms_site(test_site_url)
+  test_site_url <- skip_if_no_test_site()
 
   sp_drive_list_df <- list_sp_drives(
     site_url = test_site_url

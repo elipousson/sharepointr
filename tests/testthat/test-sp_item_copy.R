@@ -1,5 +1,3 @@
-test_dir_url <- "https://bmore.sharepoint.com/:f:/r/sites/DOP-ALL/Shared%20Documents/General?csf=1&web=1&e=9woQ1d"
-
 # ---- Local validation (no SharePoint access required) ----
 
 test_that("sp_item_copy and sp_item_move check new_path", {
@@ -30,15 +28,15 @@ test_that("check_sp_transfer_type checks for a file or folder", {
 # ---- Live SharePoint integration tests ----
 #
 # These tests create a uniquely-named folder (using `sp_test_marker()`) in
-# `test_dir_url` and always delete it (via `withr::defer()`).
+# the shared test folder (`local_test_folder()`) and always delete it (via
+# `withr::defer()`).
 
 test_that("sp_item_copy, sp_item_move, sp_dir_copy, and sp_dir_move work", {
-  skip_if_no_ms_site(test_dir_url)
-
-  drive <- get_sp_drive(drive_name = test_dir_url)
+  folder <- local_test_folder()
+  drive <- folder[["drive"]]
 
   marker <- sp_test_marker("copy-move")
-  root <- paste0("General/", marker)
+  root <- paste0(folder[["path"]], "/", marker)
 
   withr::defer(
     sp_test_delete(root, drive)
@@ -178,11 +176,7 @@ test_that("sp_item_copy, sp_item_move, sp_dir_copy, and sp_dir_move work", {
   )
 
   # Copy a file into a folder URL
-  dir_url <- paste0(
-    "https://bmore.sharepoint.com/:f:/r/sites/DOP-ALL/Shared%20Documents/",
-    root,
-    "/b/c"
-  )
+  dir_url <- sp_test_folder_url(drive, paste0(root, "/b/c"))
 
   expect_identical(
     sp_item_copy(paste0(root, "/b/renamed.txt"), dir_url, drive = drive),

@@ -431,3 +431,118 @@ sp_test_sweep <- function(site) {
 
   invisible(NULL)
 }
+
+# ---- Shared fixtures ----
+#
+# A sandbox folder and a list, each created once per test run on the test site
+# and deleted when the run ends. Tests add their own files and items (named
+# with `sp_test_marker()` or under their own subfolder) so they don't depend
+# on each other. Tests that change columns, views, or list settings create
+# their own list.
+
+#' Environment for cleanup at the end of the test run
+#'
+#' When a test is run interactively (outside `devtools::test()`), cleanup is
+#' deferred in the global environment: run `withr::deferred_run()` to delete
+#' the shared folder and list.
+#' @noRd
+sp_test_teardown_env <- function() {
+  tryCatch(teardown_env(), error = function(cnd) globalenv())
+}
+
+#' Get the shared sandbox folder (creating it on first use)
+#'
+#' @param label If set, create a subfolder for one test and return it.
+#' @returns A list with `drive` (the default library of the test site), `path`
+#'   (the folder path in the library), and `url` (a folder sharing-style URL,
+#'   e.g. for `drive_name` or `dest` arguments that take a URL).
+#' @noRd
+local_test_folder <- function(label = NULL) {
+  skip_if_no_test_write()
+
+  if (is.null(sp_test_state[["folder"]])) {
+    drive <- suppressMessages(get_sp_drive(site = sp_test_state[["site"]]))
+    root <- sp_test_marker("folder")
+    sp_dir_create(root, drive = drive)
+
+    withr::defer(
+      {
+        sp_test_delete(root, drive)
+        sp_test_state[["folder"]] <- NULL
+      },
+      envir = sp_test_teardown_env()
+    )
+
+    sp_test_state[["folder"]] <- list(drive = drive, path = root)
+  }
+
+  folder <- sp_test_state[["folder"]]
+
+  if (!is.null(label)) {
+    folder[["path"]] <- paste0(
+      folder[["path"]],
+      "/",
+      label,
+      "-",
+      sample.int(1e6, 1)
+    )
+    sp_dir_create(folder[["path"]], drive = folder[["drive"]])
+  }
+
+  folder[["url"]] <- sp_test_folder_url(folder[["drive"]], folder[["path"]])
+  folder
+}
+
+#' Build a "Copy link"-style URL (`/:f:/r/`) for a folder in a drive
+#' @noRd
+sp_test_folder_url <- function(drive, path) {
+  url_parts <- httr2::url_parse(drive[["properties"]][["webUrl"]])
+  server_path <- paste0(sp_drive_server_path(drive), "/", path)
+
+  paste0(
+    url_parts[["scheme"]],
+    "://",
+    url_parts[["hostname"]],
+    "/:f:/r/",
+    utils::URLencode(server_path)
+  )
+}
+
+#' Get the shared test list (creating it on first use)
+#'
+#' Creates a list from `fixtures/test-list.yaml` and adds `Lookup`, a lookup
+#' column to the list's own `Title` column.
+#' @returns A `ms_list` object.
+#' @noRd
+local_test_list <- function() {
+  skip_if_no_test_write()
+
+  if (is.null(sp_test_state[["list"]])) {
+    sp_list <- suppressMessages(create_sp_list(
+      definition = test_path("fixtures", "test-list.yaml"),
+      list_name = sp_test_marker("list"),
+      site = sp_test_state[["site"]]
+    ))
+
+    withr::defer(
+      {
+        sp_test_delete_list(sp_list)
+        sp_test_state[["list"]] <- NULL
+      },
+      envir = sp_test_teardown_env()
+    )
+
+    suppressMessages(create_sp_list_column(
+      sp_list = sp_list,
+      column_definition = create_lookup_column(
+        "Lookup",
+        lookup_list_column = "Title",
+        lookup_list = sp_list
+      )
+    ))
+
+    sp_test_state[["list"]] <- sp_list
+  }
+
+  sp_test_state[["list"]]
+}

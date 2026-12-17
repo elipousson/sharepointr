@@ -877,13 +877,8 @@ test_that("pull_sp_list_multi_cols() finds multi-value columns", {
   )
 })
 
-list_url <- "https://bmore.sharepoint.com/:l:/r/sites/DOP-CIP/Lists/TestList_20260805?e=uZdGwe"
-
 test_that("create_sp_list_item, update_sp_list_item, and delete_sp_list_item work", {
-  skip("list needs to be recreated.")
-  skip_if_no_ms_site(list_url)
-
-  sp_list <- get_sp_list(list_url)
+  sp_list <- local_test_list()
 
   marker <- sp_test_marker("single")
 
@@ -903,7 +898,7 @@ test_that("create_sp_list_item, update_sp_list_item, and delete_sp_list_item wor
   )
 
   expect_s3_class(created, "data.frame")
-  expect_identical(nrow(created), 1)
+  expect_identical(nrow(created), 1L)
 
   item_id <- created[["id"]]
 
@@ -913,7 +908,13 @@ test_that("create_sp_list_item, update_sp_list_item, and delete_sp_list_item wor
     unlist(created[["MultipleChoice"]]),
     c("Choice 1", "Choice 2")
   )
-  expect_identical("2026-08-05T00:00:00Z", created[["Date"]])
+  # SharePoint stores a date as midnight in the site's time zone, so Graph
+  # returns a UTC time up to 14 hours from midnight UTC
+  date <- as.POSIXct(created[["Date"]], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  expect_lte(
+    abs(difftime(date, as.POSIXct("2026-08-05", tz = "UTC"), units = "hours")),
+    14
+  )
 
   update_sp_list_item(
     item_id = item_id,
@@ -942,10 +943,7 @@ test_that("create_sp_list_item, update_sp_list_item, and delete_sp_list_item wor
 })
 
 test_that("create_sp_list_items and delete_sp_list_items work with multiple items", {
-  skip("list needs to be recreated.")
-  skip_if_no_ms_site(list_url)
-
-  sp_list <- get_sp_list(list_url)
+  sp_list <- local_test_list()
 
   marker <- sp_test_marker("multi")
   markers <- paste0(marker, "-", 1:2)
@@ -970,7 +968,7 @@ test_that("create_sp_list_items and delete_sp_list_items work with multiple item
   )
 
   expect_s3_class(created, "data.frame")
-  expect_identical(nrow(created), 2)
+  expect_identical(nrow(created), 2L)
 
   item_ids <- created[["id"]]
 
@@ -994,10 +992,7 @@ test_that("create_sp_list_items and delete_sp_list_items work with multiple item
 })
 
 test_that("update_sp_list_items updates multiple items from a data frame", {
-  skip("list needs to be recreated.")
-  skip_if_no_ms_site(list_url)
-
-  sp_list <- get_sp_list(list_url)
+  sp_list <- local_test_list()
 
   marker <- sp_test_marker("update-multi")
   markers <- paste0(marker, "-", 1:2)
@@ -1019,7 +1014,7 @@ test_that("update_sp_list_items updates multiple items from a data frame", {
     filter = paste0("startswith(fields/Text,'", marker, "')")
   )
 
-  expect_identical(nrow(created), 2)
+  expect_identical(nrow(created), 2L)
 
   item_ids <- created[["id"]]
 

@@ -870,3 +870,20 @@ test_that("get_sp_list_definition fills in or names untyped column types", {
   )
   expect_identical(attr(definition, "untyped_columns"), "fAllDayEvent")
 })
+
+test_that("example-list.yaml creates a list that matches it", {
+  site_url <- skip_if_no_test_write()
+
+  definition <- read_sp_list_yaml(
+    system.file("extdata", "example-list.yaml", package = "sharepointr")
+  )
+  definition[["displayName"]] <- sp_test_marker("example")
+
+  sp_list <- suppressMessages(
+    create_sp_list(definition = definition, site_url = site_url)
+  )
+  withr::defer(sp_test_delete_list(sp_list))
+
+  changes <- suppressMessages(compare_sp_list(definition, sp_list = sp_list))
+  expect_identical(nrow(changes), 0L)
+})

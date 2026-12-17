@@ -1,0 +1,98 @@
+# Shared list for live tests (see local_test_list() in helper-live.R).
+#
+# local_test_list() creates the list once per test run with a unique name,
+# adds a lookup column to the list itself (a lookup needs the list id), and
+# deletes the list at the end of the run. Tests add and remove their own
+# items. Tests that change columns or views create their own list.
+#
+# Not included: term columns (can't be bound to a term set with Graph) and
+# thumbnail columns (writing values needs permissions most accounts lack).
+
+format_version: 1
+displayName: sharepointr test list
+description: Temporary list created by sharepointr tests
+list:
+  template: genericList
+columns:
+  - name: Title
+    text: {}
+  - name: Text
+    displayName: Text
+    indexed: true
+    text:
+      maxLength: 255
+  - name: Notes
+    text:
+      allowMultipleLines: true
+  - name: Number
+    number:
+      decimalPlaces: none
+  - name: Amount
+    currency:
+      locale: en-us
+  - name: SingleChoice
+    displayName: Single Choice
+    choice:
+      choices:
+        - Choice 1
+        - Choice 2
+        - Choice 3
+      displayAs: dropDownMenu
+  - name: MultipleChoice
+    displayName: Multiple Choice
+    choice:
+      choices:
+        - Choice 1
+        - Choice 2
+        - Choice 3
+      displayAs: checkBoxes
+  - name: Date
+    dateTime:
+      format: dateOnly
+  - name: DateTime
+    displayName: Date and Time
+    dateTime:
+      format: dateTime
+  - name: Flag
+    boolean: {}
+  - name: Person
+    personOrGroup:
+      chooseFromType: peopleOnly
+  - name: People
+    personOrGroup:
+      allowMultipleSelection: true
+      chooseFromType: peopleOnly
+  - name: Link
+    hyperlinkOrPicture:
+      isPicture: false
+  - name: Picture
+    hyperlinkOrPicture:
+      isPicture: true
+  - name: Location
+    geolocation: {}
+  - name: Code
+    text:
+      maxLength: 20
+    validation:
+      formula: "=LEN([Code])<10"
+      defaultLanguage: en-US
+      descriptions:
+        - languageTag: en-US
+          displayName: Codes must be shorter than 10 characters.
+  - name: NumberText
+    displayName: Number Text
+    calculated:
+      formula: "=TEXT([Number],\"0\")"
+      outputType: text
+views:
+  - Title: All Items
+    ViewFields:
+      - LinkTitle
+      - Text
+      - Number
+      - SingleChoice
+  - Title: Flagged
+    ViewFields:
+      - LinkTitle
+      - Flag
+    ViewQuery: <Where><Eq><FieldRef Name="Flag"/><Value Type="Boolean">1</Value></Eq></Where>

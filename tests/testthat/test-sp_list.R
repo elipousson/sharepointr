@@ -1,11 +1,11 @@
 test_that("get_sp_list, get_sp_list_items, and get_sp_list_item works", {
-  list_url <- "https://bmore.sharepoint.com/sites/DOP-ALL/Lists/DOP%20Employees/Staff%20Directory.aspx"
-
-  skip_if_no_ms_site(list_url)
+  list_url <- local_test_list()[["properties"]][["webUrl"]]
 
   sp_list <- get_sp_list(
     list_url
   )
+
+  create_sp_list_item(.sp_list = sp_list, Title = sp_test_marker("read"))
 
   expect_s3_class(
     sp_list,
@@ -31,24 +31,18 @@ test_that("get_sp_list, get_sp_list_items, and get_sp_list_item works", {
     {
       download_sp_list(
         sp_list = sp_list,
-        new_path = "Staff-Directory.csv"
+        new_path = "test-list.csv"
       )
 
       expect_true(
-        fs::file_exists("Staff-Directory.csv")
+        fs::file_exists("test-list.csv")
       )
     }
   )
 })
 
 test_that("get_sp_list_column works", {
-  list_url <- "https://bmore.sharepoint.com/sites/DOP-ALL/Lists/DOP%20Employees/Staff%20Directory.aspx"
-
-  skip_if_no_ms_site(list_url)
-
-  sp_list <- get_sp_list(
-    list_url
-  )
+  sp_list <- local_test_list()
 
   sp_list_column <- get_sp_list_column(
     column_name = "Notes",

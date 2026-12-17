@@ -1,7 +1,6 @@
-# Shared SharePoint folder used by other tests (e.g. test-sp_dir.R,
-# test-sp_item.R) for read-only checks. Any items created here by these
-# tests use `sp_test_marker()` names and are deleted before the test ends.
-test_dir_url <- "https://bmore.sharepoint.com/:f:/r/sites/DOP-ALL/Shared%20Documents/General?csf=1&web=1&e=9woQ1d"
+# A folder URL for the argument checks (no SharePoint access). Live tests
+# replace it with the shared test folder (`local_test_folder()`).
+test_dir_url <- "https://contoso.sharepoint.com/:f:/r/sites/Team/Shared%20Documents/General"
 
 # ---- Local validation (no SharePoint access required) ----
 
@@ -26,14 +25,13 @@ test_that("upload_sp_items errors for missing file/src", {
 
 # ---- Live SharePoint integration tests ----
 #
-# These tests upload uniquely-named files (using `sp_test_marker()`) to
-# `test_dir_url` and always delete them (via `withr::defer()`) so they never
-# collide with, or leave behind, real content on the test site.
+# These tests upload uniquely-named files (using `sp_test_marker()`) to the
+# shared test folder and always delete them (via `withr::defer()`).
 
 test_that("upload_sp_item uploads a file, blocks overwrite, then allows it", {
-  skip_if_no_ms_site(test_dir_url)
-
-  drive <- get_sp_drive(drive_name = test_dir_url)
+  folder <- local_test_folder()
+  test_dir_url <- folder[["url"]]
+  drive <- folder[["drive"]]
 
   marker <- sp_test_marker("upload-sp-item")
   file_name <- paste0(marker, ".txt")
@@ -81,9 +79,9 @@ test_that("upload_sp_item uploads a file, blocks overwrite, then allows it", {
 })
 
 test_that("upload_sp_items uploads multiple files", {
-  skip_if_no_ms_site(test_dir_url)
-
-  drive <- get_sp_drive(drive_name = test_dir_url)
+  folder <- local_test_folder()
+  test_dir_url <- folder[["url"]]
+  drive <- folder[["drive"]]
 
   marker <- sp_test_marker("upload-sp-items")
   file_names <- paste0(marker, "-", 1:2, ".txt")
@@ -128,9 +126,9 @@ test_that("upload_sp_items uploads multiple files", {
 })
 
 test_that("write_sharepoint writes an object to file, uploads it, and blocks overwrite", {
-  skip_if_no_ms_site(test_dir_url)
-
-  drive <- get_sp_drive(drive_name = test_dir_url)
+  folder <- local_test_folder()
+  test_dir_url <- folder[["url"]]
+  drive <- folder[["drive"]]
 
   marker <- sp_test_marker("write-sharepoint")
   file_name <- paste0(marker, ".csv")

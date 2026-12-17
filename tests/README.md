@@ -55,6 +55,18 @@ Use a site set aside for testing if you can. Test lists and libraries appear
 in Site contents and the site activity feed while the tests run, and their
 creation and deletion are visible to other people on the site.
 
+## Shared fixtures
+
+To keep activity on the site low, write tests share one folder in the
+site's default document library and one list (built from
+`testthat/fixtures/test-list.yaml`), each created on first use and deleted
+when the run ends. Tests add their own files and items there. Tests that
+change columns, views, or list settings create their own list.
+
+When you run a single test interactively (after `devtools::load_all()`),
+cleanup of the shared folder and list is deferred to the global
+environment: run `withr::deferred_run()` when you're done.
+
 ## Cleanup
 
 Every list, library, folder, and file a test creates has a name that starts

@@ -1,5 +1,3 @@
-test_dir_url <- "https://bmore.sharepoint.com/:f:/r/sites/DOP-ALL/Shared%20Documents/General?csf=1&web=1&e=9woQ1d"
-
 # ---- Local validation (no SharePoint access required) ----
 
 test_that("update_sp_item_properties checks its inputs", {
@@ -16,12 +14,11 @@ test_that("update_sp_item_properties checks its inputs", {
 # ---- Live SharePoint integration tests ----
 
 test_that("update_sp_item_properties updates fields and renames an item", {
-  skip_if_no_ms_site(test_dir_url)
-
-  drive <- get_sp_drive(drive_name = test_dir_url)
+  folder <- local_test_folder()
+  drive <- folder[["drive"]]
 
   marker <- sp_test_marker("item-properties")
-  root <- paste0("General/", marker)
+  root <- paste0(folder[["path"]], "/", marker)
 
   withr::defer(
     sp_test_delete(root, drive)

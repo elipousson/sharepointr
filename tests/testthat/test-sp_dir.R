@@ -22,21 +22,18 @@ test_that("sp_drive functions work", {
 })
 
 test_that("sp_dir functions work", {
-  test_dir_url <- "https://bmore.sharepoint.com/:f:/r/sites/DOP-ALL/Shared%20Documents/General?csf=1&web=1&e=9woQ1d"
+  folder <- local_test_folder("sp-dir")
+  test_dir_url <- folder[["url"]]
+  withr::defer(sp_test_delete(folder[["path"]], folder[["drive"]]))
 
-  skip_if_no_ms_site(test_dir_url)
+  local_file <- withr::local_tempfile(fileext = ".txt", lines = "sp_dir test")
+  upload_sp_item(file = local_file, dest = test_dir_url, drive = folder[["drive"]])
 
-  expect_type(
-    sp_dir_ls(
-      test_dir_url
-    ),
-    "character"
-  )
+  expect_identical(sp_dir_ls(test_dir_url), basename(local_file))
 
-  expect_s3_class(
-    sp_dir_info(test_dir_url),
-    "data.frame"
-  )
+  dir_info <- sp_dir_info(test_dir_url)
+  expect_s3_class(dir_info, "data.frame")
+  expect_identical(nrow(dir_info), 1L)
 })
 
 test_that("sp_drive_item_path() gets an item path relative to the drive root", {

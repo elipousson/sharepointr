@@ -882,6 +882,10 @@ create_sp_list_definition_views <- function(
 #' @param list_id List ID for list to update or delete.
 #' @param display_name Display name to replace existing display name. Used by
 #' [update_sp_list()].
+#' @param settings Optional. List settings from [sp_list_settings()] (e.g.
+#'   `sp_list_settings(item_write = "none")` to make the list read only). Used
+#'   by [update_sp_list()]. Applied with the SharePoint REST API after the
+#'   display name and description are updated, which needs a delegated login.
 #' @inheritParams get_sp_list
 #' @export
 update_sp_list <- function(
@@ -890,6 +894,7 @@ update_sp_list <- function(
   sp_list = NULL,
   display_name = NULL,
   description = NULL,
+  settings = NULL,
   ...,
   site_url = NULL,
   site = NULL,
@@ -898,6 +903,8 @@ update_sp_list <- function(
   drive = NULL
 ) {
   call <- current_env()
+  check_sp_list_settings(settings, call = call)
+
   sp_list <- sp_list %||%
     .get_sp_list(
       list_name = list_name,
@@ -921,7 +928,15 @@ update_sp_list <- function(
     )
   )
 
-  inject(sp_list$update(!!!list_properties))
+  if (length(list_properties) > 0) {
+    sp_list <- inject(sp_list$update(!!!list_properties))
+  }
+
+  if (!is.null(settings)) {
+    apply_sp_list_settings(sp_list, settings, call = call)
+  }
+
+  sp_list
 }
 
 #' @rdname create_sp_list

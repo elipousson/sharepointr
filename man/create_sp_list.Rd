@@ -26,6 +26,7 @@ update_sp_list(
   sp_list = NULL,
   display_name = NULL,
   description = NULL,
+  settings = NULL,
   ...,
   site_url = NULL,
   site = NULL,
@@ -96,6 +97,11 @@ included in the URL.}
 
 \item{display_name}{Display name to replace existing display name. Used by
 \code{\link[=update_sp_list]{update_sp_list()}}.}
+
+\item{settings}{Optional. List settings from \code{\link[=sp_list_settings]{sp_list_settings()}} (e.g.
+\code{sp_list_settings(item_write = "none")} to make the list read only). Used
+by \code{\link[=update_sp_list]{update_sp_list()}}. Applied with the SharePoint REST API after the
+display name and description are updated, which needs a delegated login.}
 
 \item{drive_name, drive_id}{SharePoint Drive name or ID passed to \code{get_drive}
 method for SharePoint site object.}

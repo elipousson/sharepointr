@@ -206,3 +206,32 @@ test_that("batch_download_sp_item() gets the drive once and downloads each item"
   expect_identical(batch_download_sp_item(item = items), c("c.csv", "d.csv"))
   expect_identical(drive_calls, 0)
 })
+
+test_that("flatten_list_item_cols() simplifies values for a CSV file", {
+  data <- data.frame(id = c("1", "2"))
+  data[["Link"]] <- data.frame(
+    Url = c("https://example.com/", NA),
+    Description = c("Example", NA)
+  )
+  data[["Choices"]] <- list(c("A", "B"), character(0))
+  data[["People"]] <- list(
+    data.frame(LookupId = c(1L, 2L), LookupValue = c("X", "Y")),
+    list(list(LookupId = 3L, LookupValue = "Z"))
+  )
+  data[["PeopleLookupId"]] <- list(c(1L, 2L), NULL)
+
+  flat <- flatten_list_item_cols(data)
+
+  expect_named(
+    flat,
+    c("id", "Link_Url", "Link_Description", "Choices", "People", "PeopleLookupId")
+  )
+  expect_identical(flat[["Link_Url"]], c("https://example.com/", NA))
+  expect_identical(flat[["Choices"]], c("A; B", NA))
+  expect_identical(flat[["People"]], c("X; Y", "Z"))
+  expect_identical(flat[["PeopleLookupId"]], c("1; 2", NA))
+
+  path <- withr::local_tempfile(fileext = ".csv")
+  skip_if_not_installed("readr")
+  expect_no_error(readr::write_csv(flat, path))
+})

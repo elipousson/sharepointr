@@ -193,3 +193,58 @@ test_that("sp_find_recycle_bin_id() returns NULL if there is no match", {
     "a/b.txt"
   ))
 })
+
+test_that("recycle bin functions list, restore, and delete live items", {
+  folder <- local_test_folder("recycle-bin")
+  drive <- folder[["drive"]]
+  root <- folder[["path"]]
+  withr::defer(sp_test_delete(root, drive))
+
+  local_dir <- withr::local_tempdir()
+  upload <- function(name, dest = root) {
+    path <- fs::path(local_dir, name)
+    writeLines(name, path)
+    suppressMessages(upload_sp_item(file = path, dest = dest, drive = drive))
+  }
+
+  sp_dir_create(paste0(root, "/sub"), drive = drive)
+  for (name in c("a.txt", "b.txt")) {
+    upload(name)
+  }
+  upload("c.txt", paste0(root, "/sub"))
+
+  for (path in paste0(root, c("/a.txt", "/b.txt", "/sub/c.txt"))) {
+    suppressMessages(delete_sp_item(path, drive = drive, confirm = FALSE))
+  }
+
+  bin <- list_sp_recycle_bin(root, drive = drive)
+  expect_setequal(bin[["name"]], c("a.txt", "b.txt", "c.txt"))
+  expect_setequal(
+    list_sp_recycle_bin(root, recurse = FALSE, drive = drive)[["name"]],
+    c("a.txt", "b.txt")
+  )
+  expect_identical(
+    list_sp_recycle_bin(paste0(root, "/sub"), drive = drive)[["name"]],
+    "c.txt"
+  )
+
+  # Restore one item and permanently delete another
+  restore_sp_recycle_bin_items(bin[bin[["name"]] == "a.txt", ])
+  expect_identical(sp_dir_ls(root, drive = drive, type = "file"), "a.txt")
+
+  delete_sp_recycle_bin_items(
+    bin[bin[["name"]] == "b.txt", ],
+    confirm = FALSE
+  )
+  expect_identical(list_sp_recycle_bin(root, drive = drive)[["name"]], "c.txt")
+
+  # delete_sp_item(permanent = TRUE) skips the recycle bin
+  upload("d.txt")
+  suppressMessages(delete_sp_item(
+    paste0(root, "/d.txt"),
+    drive = drive,
+    confirm = FALSE,
+    permanent = TRUE
+  ))
+  expect_identical(list_sp_recycle_bin(root, drive = drive)[["name"]], "c.txt")
+})

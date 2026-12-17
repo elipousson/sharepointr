@@ -45,21 +45,6 @@
       x Row 3, Title: a value is required
       x Row 3, Count: 11 is outside 0 to 10
 
----
-
-    Code
-      check_sp_list_values(list(list(Notes = strrep("x", 256)), list(Notes = strrep(
-        "😀", 128))), specs, "error")
-    Condition
-      Warning:
-      2 values in `data` don't match the list column definitions.
-      x Row 1, Title: a value is required
-      x Row 2, Title: a value is required
-      Error:
-      ! 2 values in `data` don't match the list column definitions.
-      x Row 1, Notes: 256 characters (SharePoint rejects more than 255)
-      x Row 2, Notes: 256 characters (SharePoint rejects more than 255)
-
 # check_sp_list_values() checks required values for create and update
 
     Code

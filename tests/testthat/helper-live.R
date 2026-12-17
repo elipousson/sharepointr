@@ -276,7 +276,8 @@ local_ms_site_or_false <- function(site_url) {
 
 #' Permanently delete a test list or library
 #'
-#' Deletes the list and then removes it from the site recycle bin. Errors
+#' Deletes images uploaded for the list, deletes the list, and then removes it
+#' from the site recycle bin. Errors
 #' never fail a test, but a failure to empty the recycle bin is a warning.
 #' Removing it from the recycle bin needs a delegated (user) login (see
 #' `sp_rest_token()`).
@@ -286,6 +287,16 @@ sp_test_delete_list <- function(sp_list) {
   # The list's URL name doesn't change if a test renames the list, so match
   # the recycle bin item by `LeafName` as well as by `Title`
   leaf <- basename(utils::URLdecode(sp_list[["properties"]][["webUrl"]]))
+
+  # Images uploaded with upload_sp_list_image() are stored in the Site Assets
+  # library and aren't deleted with the list
+  try(
+    sp_test_delete(
+      paste0("Lists/", sp_list[["properties"]][["id"]]),
+      sp_site_assets_drive(sp_list)
+    ),
+    silent = TRUE
+  )
 
   try(
     suppressMessages(delete_sp_list(sp_list = sp_list, confirm = FALSE)),

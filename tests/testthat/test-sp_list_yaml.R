@@ -870,3 +870,24 @@ test_that("get_sp_list_definition fills in or names untyped column types", {
   )
   expect_identical(attr(definition, "untyped_columns"), "fAllDayEvent")
 })
+
+test_that("write_sp_list_yaml() keeps hyperlink, picture, and location columns", {
+  sp_list <- local_test_list()
+
+  path <- withr::local_tempfile(fileext = ".yaml")
+  written <- suppressMessages(write_sp_list_yaml(sp_list, path))
+  columns <- set_names(
+    written[["columns"]],
+    purrr::map_chr(written[["columns"]], "name")
+  )
+
+  # Default values (isPicture: false) aren't written
+  expect_true(has_name(columns[["Link"]], "hyperlinkOrPicture"))
+  expect_null(columns[["Link"]][["hyperlinkOrPicture"]][["isPicture"]])
+  expect_identical(columns[["Picture"]][["hyperlinkOrPicture"]][["isPicture"]], TRUE)
+  expect_true(has_name(columns[["Location"]], "geolocation"))
+  expect_identical(columns[["Lookup"]][["lookup"]][["columnName"]], "Title")
+
+  # The written file matches the list it was written from
+  expect_identical(nrow(suppressMessages(compare_sp_list(path))), 0L)
+})

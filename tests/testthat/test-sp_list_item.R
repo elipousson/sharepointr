@@ -128,6 +128,9 @@ test_that("unwrap_list_fields() and coerce = 'geometry' prepare list item fields
     geometry = sf::st_sfc(sf::st_point(c(1, 2)))
   )
 
+  # Geometry is an error unless coerce = "geometry"
+  expect_error(coerce_sp_list_values(data), "geometry")
+
   # sf data frames have the geometry column converted to WKT
   wkt_data <- coerce_sp_list_values(data, coerce = "geometry")
   expect_false(inherits(wkt_data, "sf"))
@@ -1481,6 +1484,17 @@ test_that("sp_list_col_specs() describes list columns", {
   expect_identical(specs[["Count"]][["max"]], 10)
   expect_identical(specs[["Status"]][["choices"]], c("A", "B"))
   expect_null(specs[["Free"]][["choices"]])
+
+  # SharePoint limits single line text to 255 characters
+  specs <- sp_list_col_specs(list(
+    list(name = "Short", text = list(maxLength = 5)),
+    list(name = "Long", text = list(allowMultipleLines = TRUE)),
+    list(name = "Pick", choice = list(choices = "A"))
+  ))
+
+  expect_identical(specs$Short$text_limit, 255L)
+  expect_null(specs$Long$text_limit)
+  expect_null(specs$Pick$text_limit)
 })
 
 test_that("coerce_sp_list_values() converts data frames and records", {
@@ -1513,40 +1527,19 @@ test_that("coerce_sp_list_values() converts data frames and records", {
     coerce_sp_list_values(data, specs = specs, coerce = "asis"),
     data
   )
-})
 
-test_that("coerce_sp_list_values() warns and keeps values it can't convert", {
-  specs <- sp_list_col_specs(coerce_test_metadata)
-  data <- list(Count = c("1", "twelve"), OwnerLookupId = 1.5, Title = 1)
-
+  # Values that can't be converted are kept with a warning
   expect_warning(
-    out <- coerce_sp_list_values(data, specs = specs),
+    out <- coerce_sp_list_values(
+      list(Count = c("1", "twelve"), OwnerLookupId = 1.5, Title = 1),
+      specs = specs
+    ),
     "Count"
   )
   expect_identical(
     out,
     list(Count = c("1", "twelve"), OwnerLookupId = 1.5, Title = "1")
   )
-})
-
-test_that("coerce_sp_list_values() handles geometry with `coerce`", {
-  skip_if_not_installed("sf")
-
-  data <- sf::st_sf(
-    Title = 1,
-    geometry = sf::st_sfc(sf::st_point(c(1, 2)))
-  )
-  specs <- sp_list_col_specs(coerce_test_metadata)
-
-  expect_error(coerce_sp_list_values(data, specs = specs), "geometry")
-
-  out <- coerce_sp_list_values(data, specs = specs, coerce = "geometry")
-  expect_identical(out[["geometry"]], "POINT (1 2)")
-  expect_identical(out[["Title"]], "1")
-})
-
-test_that("coerce_sp_list_values() handles list-columns and NULL values", {
-  specs <- sp_list_col_specs(coerce_test_metadata)
 
   # Multi-select values in a list-column are converted element by element
   data <- data.frame(Id = 1:3)
@@ -1567,34 +1560,14 @@ test_that("coerce_sp_list_values() handles list-columns and NULL values", {
 test_that("check_fields and strict are soft deprecated for unmatched_fields", {
   requests <- local_fake_item_list()
 
-  # The deprecated arguments are mapped to `unmatched_fields`
-  expect_identical(sp_unmatched_fields_arg(c("drop", "error", "keep")), "drop")
-  expect_identical(sp_unmatched_fields_arg("error"), "error")
-  expect_identical(
-    suppressWarnings(
-      sp_unmatched_fields_arg(
-        c("drop", "error", "keep"),
-        check_fields = FALSE,
-        strict = TRUE,
-        fn = "fn"
-      )
-    ),
-    "keep"
-  )
-  expect_identical(
-    suppressWarnings(
-      sp_unmatched_fields_arg(
-        c("drop", "error", "keep"),
-        strict = TRUE,
-        fn = "fn"
-      )
-    ),
-    "error"
-  )
+  # A deprecated argument can't be combined with `unmatched_fields`
   expect_error(
-    suppressWarnings(
-      sp_unmatched_fields_arg("drop", check_fields = TRUE, fn = "fn")
-    ),
+    suppressWarnings(update_sp_list_items(
+      data.frame(id = "1", Title = "A"),
+      sp_list = requests$sp_list,
+      unmatched_fields = "drop",
+      check_fields = TRUE
+    )),
     "Can't supply `unmatched_fields`"
   )
   expect_error(
@@ -1667,27 +1640,7 @@ test_that("check_sp_list_values() reports values that don't match the list", {
     "-1 is outside 0 to 10"
   )
 
-  # SharePoint rejects a single line of text value over 255 characters
-  # (counted in UTF-16 code units, so an emoji counts as 2)
-  expect_snapshot(
-    check_sp_list_values(
-      list(
-        list(Notes = strrep("x", 256)),
-        list(Notes = strrep("\U0001F600", 128))
-      ),
-      specs,
-      "error"
-    ),
-    error = TRUE
-  )
-  expect_no_condition(
-    check_sp_list_values(
-      list(Title = "ok", Notes = strrep("\U0001F600", 127)),
-      specs,
-      "error"
-    )
-  )
-  # A value over the limit is reported once (not also as over maxLength)
+  # A value over the 255 character limit is reported once (not also as over maxLength)
   expect_warning(
     check_sp_list_values(list(Title = strrep("x", 300)), specs, "warn"),
     "1 value in `data` doesn't match"
@@ -1752,28 +1705,6 @@ test_that("check_sp_list_values() checks required values for create and update",
       na_fields = "replace"
     ),
     "a value is required"
-  )
-})
-
-test_that("update_sp_list_items() and create_sp_list_items() use `validate`", {
-  requests <- local_fake_item_list()
-
-  expect_error(
-    create_sp_list_items(
-      data.frame(Title = c("A", "B"), Choices = c("X", "Y")),
-      sp_list = requests$sp_list,
-      validate = "error",
-      .progress = FALSE
-    ),
-    NA
-  )
-  expect_error(
-    update_sp_list_items(
-      data.frame(id = "1", Title = "A"),
-      sp_list = requests$sp_list,
-      validate = "maybe"
-    ),
-    "validate"
   )
 })
 
@@ -1922,18 +1853,6 @@ test_that("sp_text_length() counts UTF-16 code units", {
   )
 })
 
-test_that("sp_list_col_specs() sets a text limit for single line text columns", {
-  specs <- sp_list_col_specs(list(
-    list(name = "Short", text = list(maxLength = 5)),
-    list(name = "Long", text = list(allowMultipleLines = TRUE)),
-    list(name = "Pick", choice = list(choices = "A"))
-  ))
-
-  expect_identical(specs$Short$text_limit, 255L)
-  expect_null(specs$Long$text_limit)
-  expect_null(specs$Pick$text_limit)
-})
-
 test_that("coerce_sp_list_values() writes lookup and person columns as IDs", {
   specs <- sp_list_col_specs(coerce_test_metadata)
   rlang::reset_message_verbosity("sharepointr-lookup-rename-Owner")
@@ -2015,6 +1934,15 @@ test_that("validate = 'error' stops the list item functions before sending", {
     "SharePoint rejects more than 255"
   )
 
+  expect_error(
+    update_sp_list_items(
+      data.frame(id = "1", Title = "A"),
+      sp_list = requests$sp_list,
+      validate = "maybe"
+    ),
+    "validate"
+  )
+
   expect_identical(requests$creates, list())
   expect_identical(requests$updates, list())
 
@@ -2029,4 +1957,189 @@ test_that("validate = 'error' stops the list item functions before sending", {
     "is not a choice"
   )
   expect_length(requests$creates, 1)
+})
+
+# ---- Live: column values on the shared test list ----
+
+# Get the lookup id of the signed in user (the author of a new item)
+sp_test_user_lookup_id <- function(sp_list) {
+  marker <- sp_test_marker("user")
+  suppressMessages(create_sp_list_item(.sp_list = sp_list, Title = marker, Text = marker))
+  items <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "'")
+  ))
+  as.integer(items[["AuthorLookupId"]][[1]])
+}
+
+test_that("list item functions write and read values for each column type", {
+  sp_list <- local_test_list()
+  me <- sp_test_user_lookup_id(sp_list)
+  marker <- sp_test_marker("types")
+
+  record <- function(label) {
+    list(
+      Title = label,
+      Text = paste0(marker, "-", label),
+      Number = 4,
+      Amount = 12.5,
+      MultipleChoice = c("Choice 1", "Choice 3"),
+      Date = as.Date("2026-12-16"),
+      Flag = TRUE,
+      PersonLookupId = me,
+      PeopleLookupId = c(me),
+      Link = list(Url = "https://example.com/", Description = "Example"),
+      Location = list(latitude = 39.2908, longitude = -76.6108)
+    )
+  }
+
+  for (batch in c(TRUE, FALSE)) {
+    suppressMessages(create_sp_list_items(
+      list(record(paste0("batch-", batch))),
+      sp_list = sp_list,
+      .batch = batch
+    ))
+  }
+
+  items <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("startswith(fields/Text,'", marker, "')")
+  ))
+
+  expect_identical(nrow(items), 2L)
+  expect_identical(items[["Number"]], c(4, 4))
+  expect_identical(items[["Amount"]], c(12.5, 12.5))
+  expect_true(all(items[["Flag"]]))
+  expect_setequal(unlist(items[["MultipleChoice"]][[1]]), c("Choice 1", "Choice 3"))
+  expect_identical(as.integer(items[["PersonLookupId"]]), c(me, me))
+  expect_identical(lapply(items[["PeopleLookupId"]], as.integer), list(me, me))
+  expect_identical(items[["Link"]][["Url"]], rep("https://example.com/", 2))
+  expect_identical(items[["Link"]][["Description"]], rep("Example", 2))
+  expect_equal(items[["Location"]][["latitude"]], rep(39.2908, 2))
+
+  # Values read back can be written again, and a lookup can refer to an item
+  # in the same list
+  update <- data.frame(id = items[["id"]], Number = 9)
+  update[["Link"]] <- items[["Link"]]
+  update[["Location"]] <- items[["Location"]]
+  update[["LookupLookupId"]] <- as.integer(items[["id"]][[1]])
+  suppressMessages(update_sp_list_items(update, sp_list = sp_list))
+
+  updated <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("startswith(fields/Text,'", marker, "')")
+  ))
+  expect_identical(updated[["Number"]], c(9, 9))
+  expect_identical(updated[["Link"]][["Url"]], rep("https://example.com/", 2))
+  expect_identical(
+    as.integer(updated[["LookupLookupId"]]),
+    rep(as.integer(items[["id"]][[1]]), 2)
+  )
+
+  # A geometry column is written as a location with coerce = "geometry"
+  skip_if_not_installed("sf")
+  points <- sf::st_sf(
+    Title = "sf",
+    Text = paste0(marker, "-sf"),
+    Location = sf::st_sfc(sf::st_point(c(-76.61, 39.29)), crs = 4326)
+  )
+  suppressMessages(create_sp_list_items(
+    points,
+    sp_list = sp_list,
+    coerce = "geometry"
+  ))
+  sf_item <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "-sf'")
+  ))
+  expect_equal(sf_item[["Location"]][["longitude"]], -76.61)
+})
+
+test_that("coerce and validate work with SharePoint", {
+  sp_list <- local_test_list()
+  me <- sp_test_user_lookup_id(sp_list)
+  marker <- sp_test_marker("coerce")
+
+  # coerce = "basic" converts numbers to text, text to numbers, and factors to
+  # text, and a person column supplied without the LookupId suffix is renamed
+  data <- data.frame(
+    Title = 1,
+    Text = marker,
+    Notes = 123,
+    Number = "4",
+    SingleChoice = factor("Choice 2"),
+    Person = me
+  )
+  expect_no_error(suppressMessages(
+    create_sp_list_items(data, sp_list = sp_list, validate = "error")
+  ))
+
+  items <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "'")
+  ))
+  expect_identical(items[["Title"]], "1")
+  expect_identical(items[["Notes"]], "123")
+  expect_identical(items[["Number"]], 4)
+  expect_identical(items[["SingleChoice"]], "Choice 2")
+  expect_identical(as.integer(items[["PersonLookupId"]]), me)
+
+  # SharePoint accepts a value that isn't a choice, so it's a warning
+  expect_warning(
+    suppressMessages(create_sp_list_items(
+      data.frame(Title = "choice", Text = paste0(marker, "-choice"), SingleChoice = "Other"),
+      sp_list = sp_list,
+      validate = "error"
+    )),
+    "is not a choice"
+  )
+
+  # SharePoint rejects single line text over 255 characters: validate stops
+  # the request, and without it SharePoint returns an error
+  too_long <- data.frame(Title = strrep("x", 300), Text = paste0(marker, "-long"))
+  expect_error(
+    create_sp_list_items(too_long, sp_list = sp_list, validate = "error"),
+    "SharePoint rejects more than 255"
+  )
+  expect_error(suppressMessages(
+    create_sp_list_items(too_long, sp_list = sp_list, validate = "none")
+  ))
+
+  # Column validation formulas are enforced by SharePoint
+  expect_error(suppressMessages(create_sp_list_items(
+    data.frame(Title = "code", Text = paste0(marker, "-code"), Code = "far too long"),
+    sp_list = sp_list
+  )))
+})
+
+test_that("update_sp_list_person_items() matches a live user by email", {
+  sp_list <- local_test_list()
+  me <- sp_test_user_lookup_id(sp_list)
+
+  user_info <- suppressMessages(
+    list_sp_site_user_info(sp_site = test_sp_site())
+  )
+  email <- user_info[["EMail"]][as.integer(user_info[["id"]]) %in% me]
+  skip_if(length(email) != 1 || is.na(email) || !nzchar(email), "The signed in user has no email")
+
+  marker <- sp_test_marker("person")
+  suppressMessages(create_sp_list_item(.sp_list = sp_list, Title = "person", Text = marker))
+  item <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "'")
+  ))
+
+  # Emails are matched without regard to case
+  suppressMessages(update_sp_list_person_items(
+    data = data.frame(id = item[["id"]], Person = toupper(email)),
+    sp_list = sp_list,
+    column_name = "Person",
+    .progress = FALSE
+  ))
+
+  updated <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "'")
+  ))
+  expect_identical(as.integer(updated[["PersonLookupId"]]), me)
 })

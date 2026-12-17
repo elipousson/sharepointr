@@ -77,6 +77,11 @@ Invisibly returns the path to the downloaded file.
 }
 \description{
 \code{\link[=download_sp_list]{download_sp_list()}} downloads a SharePoint list to a CSV or XLSX file.
-\code{keep_list_cols} is intended to allow the preservation of list columns but it
-is not yet supported.
+Since these files can't hold nested values, columns with more than one
+value per item are simplified: the parts of a hyperlink or location value
+become separate columns (e.g. \code{Link_Url} and \code{Link_Description}), and
+multiple values (e.g. for a multiple choice, person, or lookup column) are
+combined into one string separated by \code{"; "}, using the display value
+(\code{LookupValue}) for person and lookup columns. \code{keep_list_cols} is intended
+to allow the preservation of list columns but it is not yet supported.
 }

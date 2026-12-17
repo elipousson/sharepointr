@@ -133,3 +133,41 @@ test_that("sp_list_image_column() checks the column type", {
   expect_error(sp_list_image_column(sp_list, "Title"), "isn't an image")
   expect_error(sp_list_image_column(sp_list, "Other"), "isn't in the list")
 })
+
+test_that("upload_sp_list_image() uploads an image for a live picture column", {
+  sp_list <- local_test_list()
+  logo <- file.path(R.home("doc"), "html", "logo.jpg")
+  skip_if_not(file.exists(logo), "R's logo isn't installed")
+
+  file_name <- paste0(sp_test_marker("image"), ".jpg")
+  value <- suppressMessages(upload_sp_list_image(
+    logo,
+    "Picture",
+    sp_list = sp_list,
+    file_name = file_name
+  ))
+
+  expect_named(value, c("Url", "Description"))
+  expect_match(value[["Url"]], file_name, fixed = TRUE)
+
+  # The same name can't be uploaded again without overwrite = TRUE
+  expect_error(
+    upload_sp_list_image(logo, "Picture", sp_list = sp_list, file_name = file_name),
+    "already uploaded"
+  )
+  expect_error(
+    upload_sp_list_image(logo, "Notes", sp_list = sp_list),
+    "isn't an image"
+  )
+
+  marker <- sp_test_marker("picture")
+  suppressMessages(create_sp_list_items(
+    list(list(Title = "picture", Text = marker, Picture = value)),
+    sp_list = sp_list
+  ))
+  item <- suppressMessages(list_sp_list_items(
+    sp_list = sp_list,
+    filter = paste0("fields/Text eq '", marker, "'")
+  ))
+  expect_identical(item[["Picture"]][["Url"]], value[["Url"]])
+})

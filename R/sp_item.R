@@ -1010,8 +1010,13 @@ batch_download_sp_item <- function(
 #' Download a SharePoint List
 #'
 #' [download_sp_list()] downloads a SharePoint list to a CSV or XLSX file.
-#' `keep_list_cols` is intended to allow the preservation of list columns but it
-#'  is not yet supported.
+#' Since these files can't hold nested values, columns with more than one
+#' value per item are simplified: the parts of a hyperlink or location value
+#' become separate columns (e.g. `Link_Url` and `Link_Description`), and
+#' multiple values (e.g. for a multiple choice, person, or lookup column) are
+#' combined into one string separated by `"; "`, using the display value
+#' (`LookupValue`) for person and lookup columns. `keep_list_cols` is intended
+#' to allow the preservation of list columns but it is not yet supported.
 #'
 #' @param sp_list SharePoint list object. If supplied, all parameters supplied
 #'   to `...` are ignored.
@@ -1039,6 +1044,7 @@ download_sp_list <- function(
   )
 
   sp_list_df <- flatten_df_col(sp_list_df, cols = keep_list_cols)
+  sp_list_df <- flatten_list_item_cols(sp_list_df, call = call)
 
   if (new_path == "") {
     new_path <- NULL
@@ -1062,4 +1068,44 @@ download_sp_list <- function(
   }
 
   return(invisible(new_path))
+}
+
+#' Simplify list item columns so they can be written to a CSV or XLSX file
+#'
+#' Data frame columns (e.g. hyperlink and location values) are flattened to one
+#' column per element. List columns (e.g. multiple choice, person, or lookup
+#' values) are combined into one string per item, using `LookupValue` for
+#' person and lookup records. Empty values become `NA`.
+#' @noRd
+flatten_list_item_cols <- function(data, sep = "; ", call = caller_env()) {
+  df_cols <- names(data)[purrr::map_lgl(data, is.data.frame)]
+  data <- flatten_df_col(data, cols = df_cols, call = call)
+
+  as_string <- function(x) {
+    if (is.data.frame(x) && has_name(x, "LookupValue")) {
+      x <- x[["LookupValue"]]
+    } else if (
+      is.list(x) &&
+        length(x) > 0 &&
+        all(purrr::map_lgl(x, \(el) is.list(el) && has_name(el, "LookupValue")))
+    ) {
+      x <- purrr::map(x, "LookupValue")
+    }
+
+    x <- unlist(x, use.names = FALSE)
+
+    if (length(x) == 0) {
+      return(NA_character_)
+    }
+
+    paste(x, collapse = sep)
+  }
+
+  list_cols <- purrr::map_lgl(data, is.list)
+  data[list_cols] <- purrr::map(
+    data[list_cols],
+    \(col) vapply(col, as_string, character(1), USE.NAMES = FALSE)
+  )
+
+  data
 }

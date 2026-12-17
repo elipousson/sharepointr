@@ -617,6 +617,16 @@
 
 ### Fixes
 
+- [`download_sp_list()`](https://elipousson.github.io/sharepointr/reference/download_sp_list.md)
+  no longer fails for a list with multiple choice, multiple person or
+  lookup, hyperlink, picture, or location values. Hyperlink and location
+  values become one column per part (e.g. `Link_Url`), and multiple
+  values are combined into one string separated by `"; "` (using the
+  display value for person and lookup columns).
+  [`list_sp_pages()`](https://elipousson.github.io/sharepointr/reference/list_sp_pages.md)
+  no longer fails when pages return `lastModifiedBy` in different forms.
+  (2026-12-17)
+
 - [`create_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
   [`update_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
   and the other list item functions now write a value supplied for a

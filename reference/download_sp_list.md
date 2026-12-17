@@ -1,6 +1,12 @@
 # Download a SharePoint List
 
 `download_sp_list()` downloads a SharePoint list to a CSV or XLSX file.
+Since these files can't hold nested values, columns with more than one
+value per item are simplified: the parts of a hyperlink or location
+value become separate columns (e.g. `Link_Url` and `Link_Description`),
+and multiple values (e.g. for a multiple choice, person, or lookup
+column) are combined into one string separated by `"; "`, using the
+display value (`LookupValue`) for person and lookup columns.
 `keep_list_cols` is intended to allow the preservation of list columns
 but it is not yet supported.
 

@@ -786,3 +786,80 @@ test_that("views in a document library can show library fields", {
     ))
   )
 })
+
+test_that("merge_sp_list_definition keeps untyped columns still in the list", {
+  existing <- new_sp_list_definition(
+    display_name = "Sites",
+    columns = list(
+      create_text_column("Notes"),
+      create_hyperlink_column("Link"),
+      create_hyperlink_column("Deleted"),
+      list(
+        name = "Tags",
+        term = list(allowMultipleValues = TRUE, showFullyQualifiedName = TRUE)
+      )
+    )
+  )
+
+  live <- new_sp_list_definition(
+    display_name = "Sites",
+    columns = list(
+      create_text_column("Notes"),
+      list(name = "Tags", term = list(allowMultipleValues = TRUE))
+    )
+  )
+  attr(live, "untyped_columns") <- "Link"
+
+  expect_message(
+    merged <- merge_sp_list_definition(live, existing),
+    "Deleted"
+  )
+  columns <- set_names(merged$columns, purrr::map_chr(merged$columns, "name"))
+
+  expect_named(columns, c("Notes", "Link", "Tags"))
+  # Kept from the file since the REST API can't read it
+  expect_true(columns$Tags$term$showFullyQualifiedName)
+
+  # Without the attribute (e.g. an edited definition), columns of a type the
+  # Graph API doesn't return are kept
+  attr(live, "untyped_columns") <- NULL
+  merged <- suppressMessages(merge_sp_list_definition(live, existing))
+  expect_true(all(
+    c("Link", "Deleted") %in% purrr::map_chr(merged$columns, "name")
+  ))
+})
+
+test_that("get_sp_list_definition fills in or names untyped column types", {
+  sp_list <- new_fake_ms_list("definition-rest-types", "Sites")
+
+  meta <- list(
+    list(id = "id-link", name = "Link", displayName = "Link"),
+    list(id = "id-allday", name = "fAllDayEvent", displayName = "All Day")
+  )
+  local_mocked_bindings(
+    !!!mock_sp_fn(get_sp_list_metadata = function(...) meta),
+    sp_list_rest_request = function(...) {
+      list(
+        value = list(
+          list(InternalName = "Link", TypeAsString = "URL", DisplayFormat = 1L),
+          list(InternalName = "fAllDayEvent", TypeAsString = "AllDayEvent")
+        )
+      )
+    }
+  )
+
+  expect_warning(
+    definition <- get_sp_list_definition(sp_list, read_only = "none"),
+    "fAllDayEvent (AllDayEvent)",
+    fixed = TRUE
+  )
+  expect_identical(
+    definition$columns,
+    list(list(
+      name = "Link",
+      displayName = "Link",
+      hyperlinkOrPicture = list(isPicture = TRUE)
+    ))
+  )
+  expect_identical(attr(definition, "untyped_columns"), "fAllDayEvent")
+})

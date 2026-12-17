@@ -845,6 +845,14 @@ as_column_body <- function(col) {
 #'   Defaults to `FALSE`. Folders are listed recursively, which takes one
 #'   request for each folder. Only the deepest folders of each path are
 #'   included.
+#' @param rest_types If `TRUE` (default), get the column type of hyperlink,
+#'   picture, thumbnail, and term columns with the SharePoint REST API, since
+#'   the Graph API doesn't return it. The request is only made if the list has
+#'   a column without a type, and it requires a delegated (user) login. If the
+#'   request fails (e.g. with app credentials), these columns are left out with
+#'   a warning. If `FALSE`, columns without a type are always left out.
+#'   Columns with a SharePoint type that has no Graph column type (e.g. the
+#'   calendar columns of an Events list) are always left out.
 #' @export
 get_sp_list_definition <- function(
   sp_list = NULL,
@@ -853,11 +861,13 @@ get_sp_list_definition <- function(
   keep_defaults = FALSE,
   read_only = "stable",
   include_views = FALSE,
-  include_folders = FALSE
+  include_folders = FALSE,
+  rest_types = TRUE
 ) {
   call <- current_env()
   check_bool(include_views, call = call)
   check_bool(include_folders, call = call)
+  check_bool(rest_types, call = call)
   read_only <- resolve_read_only_props(read_only, call = call)
 
   sp_list <- sp_list %||%
@@ -871,8 +881,10 @@ get_sp_list_definition <- function(
     keep_id = "id" %in% read_only,
     exclude = c("id", sp_list_internal_colnames, sp_library_internal_colnames),
     keep = keep,
+    rest_types = rest_types,
     call = call
   )
+  sp_field_types <- attr(columns, "sp_field_types")
 
   # Include the Title column only if it differs from the default
   columns <- purrr::discard(
@@ -887,17 +899,10 @@ get_sp_list_definition <- function(
   )
 
   no_type <- purrr::map_lgl(columns, \(col) is.null(column_type_key(col)))
+  untyped_names <- purrr::map_chr(columns[no_type], "name")
 
   if (any(no_type)) {
-    cli_warn(
-      c(
-        "Skipping {sum(no_type)} column{?s} with a column type the Graph API
-        doesn't return: {.field {purrr::map_chr(columns[no_type], 'name')}}.",
-        "i" = "Hyperlink, picture, thumbnail, and term columns don't include
-        a column type when read with the Graph API."
-      ),
-      call = call
-    )
+    warn_sp_list_untyped_columns(untyped_names, sp_field_types, call = call)
   }
 
   description <- sp_list[["properties"]][["description"]]
@@ -923,7 +928,7 @@ get_sp_list_definition <- function(
     )
   }
 
-  new_sp_list_definition(
+  definition <- new_sp_list_definition(
     display_name = sp_list[["properties"]][["displayName"]],
     columns = purrr::map(columns[!no_type], order_column_keys),
     description = description,
@@ -940,6 +945,43 @@ get_sp_list_definition <- function(
     folders = if (include_folders && is_library) {
       sort(list_sp_drive_folders(sp_list_drive(sp_list)))
     }
+  )
+
+  # Used by write_sp_list_yaml() to keep these columns from an existing file
+  attr(definition, "untyped_columns") <- untyped_names
+  definition
+}
+
+#' Warn about columns left out of a definition since they have no type
+#'
+#' @param sp_field_types Named character vector of SharePoint field types for
+#'   columns the SharePoint REST API returned a type for (`NA` if not known).
+#' @noRd
+warn_sp_list_untyped_columns <- function(
+  untyped_names,
+  sp_field_types = NULL,
+  call = caller_env()
+) {
+  sp_types <- unname(sp_field_types[untyped_names]) %||%
+    rep(NA_character_, length(untyped_names))
+  known <- !is.na(sp_types)
+
+  labels <- untyped_names
+  labels[known] <- paste0(untyped_names[known], " (", sp_types[known], ")")
+
+  cli_warn(
+    c(
+      "Skipping {length(untyped_names)} column{?s} without a Graph API column
+      type: {.field {labels}}.",
+      "i" = if (all(known)) {
+        "These SharePoint column types can't be used in a list definition."
+      } else {
+        "Hyperlink, picture, thumbnail, and term columns don't include a
+        column type when read with the Graph API, and the SharePoint REST API
+        wasn't used or failed (see {.arg rest_types})."
+      }
+    ),
+    call = call
   )
 }
 
@@ -965,9 +1007,14 @@ get_sp_list_definition_views <- function(
 #' Get cleaned column definitions for an existing list
 #'
 #' @param exclude Column names to exclude.
+#' @param rest_types If `TRUE`, get the type of columns the Graph API doesn't
+#'   return a type for with the SharePoint REST API (see
+#'   `fill_sp_list_column_types()`).
 #' @returns A list of column definitions using writable columnDefinition
-#'   properties. Columns with a type the Graph API doesn't return have no
-#'   column type key.
+#'   properties. Columns with a type that the Graph API doesn't return (and
+#'   that couldn't be filled in) have no column type key. The `sp_field_types`
+#'   attribute is a named character vector with the SharePoint type of those
+#'   columns (`NA` if not known).
 #' @noRd
 sp_list_live_columns <- function(
   sp_list,
@@ -975,6 +1022,7 @@ sp_list_live_columns <- function(
   keep_id = FALSE,
   exclude = c("Title", "id", sp_list_internal_colnames),
   keep = "visible",
+  rest_types = FALSE,
   call = caller_env()
 ) {
   meta <- .get_sp_list_metadata(
@@ -983,13 +1031,31 @@ sp_list_live_columns <- function(
     as_data_frame = FALSE,
     call = call
   )
+  meta <- purrr::keep(meta, \(col) !col[["name"]] %in% exclude)
+  meta <- fill_sp_list_column_types(
+    meta,
+    sp_list,
+    rest_types = rest_types,
+    call = call
+  )
 
-  as_live_columns(
+  columns <- as_live_columns(
     meta,
     keep_defaults = keep_defaults,
     keep_id = keep_id,
     exclude = exclude
   )
+
+  untyped <- purrr::map_lgl(meta, \(col) is.null(column_type_key(col)))
+  attr(columns, "sp_field_types") <- set_names(
+    purrr::map_chr(
+      meta[untyped],
+      \(col) col[["sp_field_type"]] %||% NA_character_
+    ),
+    purrr::map_chr(meta[untyped], "name")
+  )
+
+  columns
 }
 
 #' Clean a list of column metadata from the Graph API
@@ -1158,6 +1224,7 @@ write_sp_list_yaml <- function(
   read_only = "stable",
   include_views = FALSE,
   include_folders = FALSE,
+  rest_types = TRUE,
   doc_start = NULL
 ) {
   call <- current_env()
@@ -1174,7 +1241,8 @@ write_sp_list_yaml <- function(
       keep_defaults = keep_defaults,
       read_only = read_only,
       include_views = include_views,
-      include_folders = include_folders
+      include_folders = include_folders,
+      rest_types = rest_types
     )
   } else {
     ignored <- c(
@@ -1182,7 +1250,8 @@ write_sp_list_yaml <- function(
       "keep_defaults"[!missing(keep_defaults)],
       "read_only"[!missing(read_only)],
       "include_views"[!missing(include_views)],
-      "include_folders"[!missing(include_folders)]
+      "include_folders"[!missing(include_folders)],
+      "rest_types"[!missing(rest_types)]
     )
 
     if (length(ignored) > 0) {
@@ -1210,6 +1279,9 @@ write_sp_list_yaml <- function(
     existing <- read_sp_list_yaml(path)
     x <- merge_sp_list_definition(x, existing, call = call)
   }
+
+  # Only used for merging
+  attr(x, "untyped_columns") <- NULL
 
   # Order keys before writing so the returned definition matches the file
   x[["columns"]] <- purrr::map(x[["columns"]], order_column_keys)
@@ -1245,11 +1317,17 @@ write_sp_list_yaml <- function(
 
 #' Merge a definition with an existing definition
 #'
-#' Uses `x` for column definitions and keeps column order and columns with a
-#' type the Graph API doesn't return from `existing`. `custom` metadata (for
-#' the list and each column) comes from `x` if it has any (e.g. an edited
-#' definition) and is otherwise kept from `existing` (e.g. for a definition
-#' from a list, which never has `custom` metadata).
+#' Uses `x` for column definitions and keeps column order from `existing`.
+#' `custom` metadata (for the list and each column) comes from `x` if it has
+#' any (e.g. an edited definition) and is otherwise kept from `existing` (e.g.
+#' for a definition from a list, which never has `custom` metadata).
+#'
+#' Columns that are in `existing` but not in `x` are kept if they may still be
+#' in the list: if `x` is from [get_sp_list_definition()], the columns that it
+#' left out since they have no type (the `untyped_columns` attribute), and
+#' otherwise columns with a type the Graph API doesn't return. Column type
+#' properties the SharePoint REST API can't read (e.g.
+#' `term.showFullyQualifiedName`) are kept from `existing`.
 #' @noRd
 merge_sp_list_definition <- function(x, existing, call = caller_env()) {
   new_cols <- set_names(x[["columns"]], purrr::map_chr(x[["columns"]], "name"))
@@ -1258,15 +1336,20 @@ merge_sp_list_definition <- function(x, existing, call = caller_env()) {
     purrr::map_chr(existing[["columns"]], "name")
   )
 
-  # Keep columns with a type the Graph API doesn't return and the Title column
-  # (which is left out of a live definition if it has default settings)
+  untyped <- attr(x, "untyped_columns")
+
+  # Keep columns that may still be in the list and the Title column (which is
+  # left out of a live definition if it has default settings)
   keep_old <- names(old_cols)[
     purrr::map_lgl(
       old_cols,
       \(col) {
-        column_type_key(col) %in%
-          sp_column_types_create_unsupported ||
-          identical(col[["name"]], "Title")
+        may_exist <- if (is.null(untyped)) {
+          column_type_key(col) %in% sp_column_types_graph_untyped
+        } else {
+          col[["name"]] %in% untyped
+        }
+        may_exist || identical(col[["name"]], "Title")
       }
     )
   ]
@@ -1295,7 +1378,7 @@ merge_sp_list_definition <- function(x, existing, call = caller_env()) {
         return(old_cols[[nm]])
       }
 
-      col <- new_cols[[nm]]
+      col <- merge_unreadable_props(new_cols[[nm]], old_cols[[nm]])
       custom <- col[["custom"]] %||% old_cols[[nm]][["custom"]]
       col[["custom"]] <- NULL
       col[["custom"]] <- custom
@@ -1314,6 +1397,27 @@ merge_sp_list_definition <- function(x, existing, call = caller_env()) {
     folders = x[["folders"]] %||% existing[["folders"]],
     format_version = x[["format_version"]]
   )
+}
+
+#' Keep column type properties that can't be read from an existing column
+#'
+#' @param col,old A new and existing column definition (`old` can be `NULL`).
+#' @noRd
+merge_unreadable_props <- function(col, old) {
+  type <- column_type_key(col)
+
+  if (is.null(old) || !identical(type, column_type_key(old))) {
+    return(col)
+  }
+
+  props <- intersect(sp_rest_unreadable_props[[type]], names(old[[type]]))
+  props <- setdiff(props, names(col[[type]]))
+
+  if (length(props) > 0) {
+    col[[type]] <- c(col[[type]], old[[type]][props])
+  }
+
+  col
 }
 
 #' Read the comment header from a YAML file

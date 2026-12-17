@@ -349,3 +349,156 @@ update_sp_list_column_validation <- function(
     call = call
   )
 }
+
+# Sites where a failed SharePoint REST API request for column types has
+# already been reported in this session
+sp_rest_column_type_warned <- new.env(parent = emptyenv())
+
+#' Fill in column types the Graph API doesn't return
+#'
+#' The Graph API returns hyperlink, picture, thumbnail, and term columns
+#' without a column type key. This gets the field types of the list with one
+#' SharePoint REST API request and adds the column type key (e.g.
+#' `hyperlinkOrPicture`) to those columns. Columns with a SharePoint type that
+#' has no Graph column type (e.g. the calendar columns of an Events list) stay
+#' untyped and get a `sp_field_type` element with the SharePoint type (e.g.
+#' `"AllDayEvent"`). `sp_field_type` isn't a column definition property, so
+#' it's dropped by `clean_live_column()`.
+#'
+#' The request is only made if a column in `names` (or any column, if `names`
+#' is `NULL`) has no column type. If the request fails (e.g. with app
+#' credentials, which can't get a SharePoint REST API token), `meta` is
+#' returned unchanged with a warning the first time for each site.
+#'
+#' @param meta Column metadata from `.get_sp_list_metadata(as_data_frame =
+#'   FALSE)`.
+#' @param rest_types If `FALSE`, return `meta` unchanged.
+#' @param names Optional names of the columns that need a type.
+#' @noRd
+fill_sp_list_column_types <- function(
+  meta,
+  sp_list,
+  rest_types = TRUE,
+  names = NULL,
+  call = caller_env()
+) {
+  col_names <- purrr::map_chr(meta, \(col) col[["name"]] %||% NA_character_)
+  untyped <- purrr::map_lgl(meta, \(col) is.null(column_type_key(col)))
+  needed <- untyped & (is.null(names) | col_names %in% names)
+
+  if (!rest_types || !any(needed) || !inherits(sp_list, "ms_list")) {
+    return(meta)
+  }
+
+  fields <- try_sp_list_rest_fields(sp_list, col_names[needed], call = call)
+
+  if (is.null(fields)) {
+    return(meta)
+  }
+
+  meta[untyped] <- purrr::map(
+    meta[untyped],
+    \(col) {
+      field <- fields[[col[["name"]]]]
+
+      if (is.null(field)) {
+        return(col)
+      }
+
+      facet <- sp_rest_field_type_facet(field)
+
+      if (is.null(facet)) {
+        col[["sp_field_type"]] <- field[["TypeAsString"]]
+        return(col)
+      }
+
+      c(col, facet)
+    }
+  )
+
+  meta
+}
+
+#' Get the fields of a list with the SharePoint REST API
+#' @returns A list of fields named by internal name, or `NULL` (with a
+#'   warning the first time for each site) if the request fails.
+#' @noRd
+try_sp_list_rest_fields <- function(sp_list, col_names, call = caller_env()) {
+  key <- sp_list_site_id(sp_list) %||%
+    sp_list[["properties"]][["id"]] %||%
+    "unknown"
+
+  try_fetch(
+    {
+      resp <- sp_list_rest_request(
+        sp_list,
+        "fields",
+        query = list(`$select` = "InternalName,TypeAsString,DisplayFormat"),
+        call = call
+      )
+      fields <- resp[["value"]] %||% list()
+      set_names(
+        fields,
+        purrr::map_chr(fields, \(f) f[["InternalName"]] %||% NA_character_)
+      )
+    },
+    error = function(cnd) {
+      if (!isTRUE(sp_rest_column_type_warned[[key]])) {
+        sp_rest_column_type_warned[[key]] <- TRUE
+        cli_warn(
+          c(
+            "Can't get the column type of {length(col_names)} column{?s}
+            with the SharePoint REST API: {.field {col_names}}.",
+            "i" = "The Graph API doesn't return the type of hyperlink,
+            picture, thumbnail, and term columns. Columns without a type are
+            left out of list definitions and never deleted by
+            {.fn sync_sp_list}.",
+            "i" = "Use {.code rest_types = FALSE} to skip the SharePoint REST
+            API. This warning is shown once per site in each R session."
+          ),
+          parent = cnd,
+          call = call
+        )
+      }
+
+      NULL
+    }
+  )
+}
+
+#' Convert a SharePoint REST API field to a column type key
+#'
+#' `DisplayFormat` 1 is a picture for a `URL` field. Only `allowMultipleValues`
+#' can be read for a term column: `showFullyQualifiedName` is unknown.
+#' @param field A field with `TypeAsString` and `DisplayFormat`.
+#' @returns A named list with one column type key, or `NULL` if the field type
+#'   has no Graph column type.
+#' @noRd
+sp_rest_field_type_facet <- function(field) {
+  empty <- set_names(list(), character(0))
+
+  switch(
+    field[["TypeAsString"]] %||% "",
+    URL = list(
+      hyperlinkOrPicture = list(
+        isPicture = identical(
+          as.integer(field[["DisplayFormat"]] %||% 0L),
+          1L
+        )
+      )
+    ),
+    Thumbnail = list(thumbnail = empty),
+    TaxonomyFieldType = list(term = list(allowMultipleValues = FALSE)),
+    TaxonomyFieldTypeMulti = list(term = list(allowMultipleValues = TRUE)),
+    NULL
+  )
+}
+
+#' Column type properties the SharePoint REST API can't read
+#'
+#' A definition value for these properties can't be compared with the list
+#' and is kept from an existing YAML file.
+#' @noRd
+sp_rest_unreadable_props <- list(
+  term = "showFullyQualifiedName"
+)

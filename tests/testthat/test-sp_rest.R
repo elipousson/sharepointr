@@ -108,3 +108,89 @@ test_that("sp_web_rest_request() adds an encoded query to the URL", {
   )
   expect_match(requested, "?$top=1&$orderby=DeletedDate%20desc", fixed = TRUE)
 })
+
+test_that("sp_rest_field_type_facet() maps SharePoint field types", {
+  expect_identical(
+    sp_rest_field_type_facet(list(TypeAsString = "URL", DisplayFormat = 0L)),
+    list(hyperlinkOrPicture = list(isPicture = FALSE))
+  )
+  expect_identical(
+    sp_rest_field_type_facet(list(TypeAsString = "URL", DisplayFormat = 1L)),
+    list(hyperlinkOrPicture = list(isPicture = TRUE))
+  )
+  expect_identical(
+    names(sp_rest_field_type_facet(list(TypeAsString = "Thumbnail"))),
+    "thumbnail"
+  )
+  expect_identical(
+    sp_rest_field_type_facet(list(TypeAsString = "TaxonomyFieldTypeMulti")),
+    list(term = list(allowMultipleValues = TRUE))
+  )
+  expect_null(sp_rest_field_type_facet(list(TypeAsString = "AllDayEvent")))
+})
+
+# Column metadata with typed, hyperlink, thumbnail, and calendar columns
+untyped_meta <- list(
+  list(id = "id-notes", name = "Notes", text = list()),
+  list(id = "id-link", name = "Link"),
+  list(id = "id-logo", name = "SiteLogo"),
+  list(id = "id-allday", name = "fAllDayEvent")
+)
+
+rest_fields <- list(
+  value = list(
+    list(InternalName = "Notes", TypeAsString = "Text"),
+    list(InternalName = "Link", TypeAsString = "URL", DisplayFormat = 1L),
+    list(InternalName = "SiteLogo", TypeAsString = "Thumbnail"),
+    list(InternalName = "fAllDayEvent", TypeAsString = "AllDayEvent")
+  )
+)
+
+test_that("fill_sp_list_column_types() fills types with one REST request", {
+  requests <- list()
+  local_mocked_bindings(
+    sp_list_rest_request = function(sp_list, path, query = NULL, ...) {
+      requests[[length(requests) + 1]] <<- list(path = path, query = query)
+      rest_fields
+    }
+  )
+  sp_list <- new_fake_ms_list("fill-types")
+
+  meta <- fill_sp_list_column_types(untyped_meta, sp_list)
+
+  expect_length(requests, 1)
+  expect_identical(requests[[1]]$path, "fields")
+  expect_match(requests[[1]]$query[["$select"]], "TypeAsString")
+  expect_identical(meta[[1]], untyped_meta[[1]])
+  expect_identical(meta[[2]]$hyperlinkOrPicture, list(isPicture = TRUE))
+  expect_true(has_name(meta[[3]], "thumbnail"))
+  expect_null(column_type_key(meta[[4]]))
+  expect_identical(meta[[4]]$sp_field_type, "AllDayEvent")
+
+  # No request without untyped columns, with `rest_types = FALSE`, for column
+  # metadata without a list, or if no untyped column is in `names`
+  fill_sp_list_column_types(untyped_meta[1], sp_list)
+  fill_sp_list_column_types(untyped_meta, sp_list, rest_types = FALSE)
+  fill_sp_list_column_types(untyped_meta, list())
+  fill_sp_list_column_types(untyped_meta, sp_list, names = "Notes")
+  expect_length(requests, 1)
+})
+
+test_that("fill_sp_list_column_types() warns once per site if REST fails", {
+  local_mocked_bindings(
+    sp_list_rest_request = function(...) cli::cli_abort("No REST token.")
+  )
+  sp_list <- new_fake_ms_list("fill-types-fails")
+
+  expect_warning(
+    meta <- fill_sp_list_column_types(untyped_meta, sp_list),
+    "Can't get the column type of 3 columns"
+  )
+  expect_identical(meta, untyped_meta)
+
+  expect_no_warning(fill_sp_list_column_types(untyped_meta, sp_list))
+  expect_warning(
+    fill_sp_list_column_types(untyped_meta, new_fake_ms_list("other-site")),
+    "rest_types = FALSE"
+  )
+})

@@ -5,7 +5,14 @@
 \alias{sync_sp_list}
 \title{Compare or sync a list definition with an existing SharePoint list}
 \usage{
-compare_sp_list(definitions, sp_list = NULL, ..., views = TRUE, folders = TRUE)
+compare_sp_list(
+  definitions,
+  sp_list = NULL,
+  ...,
+  views = TRUE,
+  folders = TRUE,
+  rest_types = TRUE
+)
 
 sync_sp_list(
   definitions,
@@ -15,7 +22,8 @@ sync_sp_list(
   delete = FALSE,
   allow_data_loss = FALSE,
   views = TRUE,
-  folders = TRUE
+  folders = TRUE,
+  rest_types = TRUE
 )
 }
 \arguments{
@@ -42,6 +50,15 @@ compared).}
 
 \item{folders}{If \code{TRUE} (default), compare folders if the definition has a
 \code{folders} element. If \code{FALSE}, folders are skipped.}
+
+\item{rest_types}{If \code{TRUE} (default), get the column type of hyperlink,
+picture, thumbnail, and term columns with the SharePoint REST API, since
+the Graph API doesn't return it. The request is only made if a declared
+column or a column that may be deleted has no type, and it requires a
+delegated (user) login. If the request fails (e.g. with app credentials),
+a warning is given once for each site and these columns are unverified
+(if declared) or blocked (if not). Ignored if \code{sp_list} is a list of
+column metadata.}
 
 \item{dry_run}{If \code{TRUE} (default), print the planned changes without
 changing the list.}
@@ -101,12 +118,20 @@ unless they're included in the definitions. Columns in the list that aren't in
 the definitions are returned with \code{action = "delete"}.
 
 The Graph API doesn't return the column type for hyperlink, picture,
-thumbnail, and term columns, so \code{\link[=write_sp_list_yaml]{write_sp_list_yaml()}} leaves them out of a
-definition. If one of these columns isn't in the definitions, it is
-returned with \code{action = "blocked"} instead of \code{"delete"}, so
-\code{\link[=sync_sp_list]{sync_sp_list()}} never deletes it (deleting a column also deletes its
-values). Add the column to the definitions with its column type key to
-compare it, or delete it with \code{\link[=delete_sp_list_column]{delete_sp_list_column()}}.
+thumbnail, and term columns. If the list has one of these columns, the
+column types are read with one SharePoint REST API request (see
+\code{rest_types}). These columns are compared like other columns, but changes
+to their column type properties (e.g. \code{hyperlinkOrPicture.isPicture}) are
+blocked, and \code{term.showFullyQualifiedName} can't be read so it is
+unverified.
+
+A column without a type that isn't in the definitions is returned with
+\code{action = "blocked"} instead of \code{"delete"}, so \code{\link[=sync_sp_list]{sync_sp_list()}} never
+deletes it (deleting a column also deletes its values). This happens if the
+SharePoint REST API request fails or \code{rest_types = FALSE}, and for
+SharePoint column types that have no Graph API column type (e.g. the
+calendar columns of an Events list). Delete these columns with
+\code{\link[=delete_sp_list_column]{delete_sp_list_column()}}.
 
 Each change has one of these actions:
 \itemize{
@@ -122,9 +147,10 @@ setting another default view, and deleting a column that isn't in the
 definitions when the Graph API doesn't return its column type (see
 below).
 \item \code{"unverified"}: the current value can't be read with the Graph API. This
-includes \code{validation} (which \code{\link[=sync_sp_list]{sync_sp_list()}} applies every time) and
-columns where the Graph API doesn't return the column type (hyperlink,
-picture, thumbnail, and term columns).
+includes \code{validation} (which \code{\link[=sync_sp_list]{sync_sp_list()}} applies every time),
+\code{term.showFullyQualifiedName}, and the type of hyperlink, picture,
+thumbnail, and term columns if it can't be read with the SharePoint REST
+API.
 }
 
 A column's internal name can't be changed. A renamed column is returned as

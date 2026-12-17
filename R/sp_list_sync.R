@@ -25,12 +25,20 @@
 #' the definitions are returned with `action = "delete"`.
 #'
 #' The Graph API doesn't return the column type for hyperlink, picture,
-#' thumbnail, and term columns, so [write_sp_list_yaml()] leaves them out of a
-#' definition. If one of these columns isn't in the definitions, it is
-#' returned with `action = "blocked"` instead of `"delete"`, so
-#' [sync_sp_list()] never deletes it (deleting a column also deletes its
-#' values). Add the column to the definitions with its column type key to
-#' compare it, or delete it with [delete_sp_list_column()].
+#' thumbnail, and term columns. If the list has one of these columns, the
+#' column types are read with one SharePoint REST API request (see
+#' `rest_types`). These columns are compared like other columns, but changes
+#' to their column type properties (e.g. `hyperlinkOrPicture.isPicture`) are
+#' blocked, and `term.showFullyQualifiedName` can't be read so it is
+#' unverified.
+#'
+#' A column without a type that isn't in the definitions is returned with
+#' `action = "blocked"` instead of `"delete"`, so [sync_sp_list()] never
+#' deletes it (deleting a column also deletes its values). This happens if the
+#' SharePoint REST API request fails or `rest_types = FALSE`, and for
+#' SharePoint column types that have no Graph API column type (e.g. the
+#' calendar columns of an Events list). Delete these columns with
+#' [delete_sp_list_column()].
 #'
 #' Each change has one of these actions:
 #'
@@ -46,9 +54,10 @@
 #'   definitions when the Graph API doesn't return its column type (see
 #'   below).
 #' - `"unverified"`: the current value can't be read with the Graph API. This
-#'   includes `validation` (which [sync_sp_list()] applies every time) and
-#'   columns where the Graph API doesn't return the column type (hyperlink,
-#'   picture, thumbnail, and term columns).
+#'   includes `validation` (which [sync_sp_list()] applies every time),
+#'   `term.showFullyQualifiedName`, and the type of hyperlink, picture,
+#'   thumbnail, and term columns if it can't be read with the SharePoint REST
+#'   API.
 #'
 #' A column's internal name can't be changed. A renamed column is returned as
 #' a column to add and a column to delete.
@@ -124,6 +133,14 @@
 #'   `views` element. If `FALSE`, views are skipped.
 #' @param folders If `TRUE` (default), compare folders if the definition has a
 #'   `folders` element. If `FALSE`, folders are skipped.
+#' @param rest_types If `TRUE` (default), get the column type of hyperlink,
+#'   picture, thumbnail, and term columns with the SharePoint REST API, since
+#'   the Graph API doesn't return it. The request is only made if a declared
+#'   column or a column that may be deleted has no type, and it requires a
+#'   delegated (user) login. If the request fails (e.g. with app credentials),
+#'   a warning is given once for each site and these columns are unverified
+#'   (if declared) or blocked (if not). Ignored if `sp_list` is a list of
+#'   column metadata.
 #' @returns [compare_sp_list()] returns a data frame with one row per added or
 #'   deleted column or view and one row per changed property, with columns:
 #'
@@ -167,7 +184,8 @@ compare_sp_list <- function(
   sp_list = NULL,
   ...,
   views = TRUE,
-  folders = TRUE
+  folders = TRUE,
+  rest_types = TRUE
 ) {
   # Exported functions don't have a `call` argument: errors are reported from
   # this function's frame. `call` is passed to helpers (also inside lambdas,
@@ -175,6 +193,7 @@ compare_sp_list <- function(
   call <- current_env()
   check_bool(views, call = call)
   check_bool(folders, call = call)
+  check_bool(rest_types, call = call)
   definitions <- as_sync_definitions(definitions, call = call)
   columns <- definitions[["columns"]]
   declared <- purrr::map_chr(columns, "name")
@@ -212,6 +231,27 @@ compare_sp_list <- function(
   }
 
   meta <- purrr::keep(meta, \(col) !col[["name"]] %in% exclude)
+
+  # Types are only needed for declared columns and columns that may be deleted
+  # (hidden columns are never deleted)
+  meta <- fill_sp_list_column_types(
+    meta,
+    sp_list,
+    rest_types = rest_types,
+    names = c(
+      declared,
+      purrr::map_chr(
+        purrr::discard(meta, \(col) isTRUE(col[["hidden"]])),
+        "name"
+      )
+    ),
+    call = call
+  )
+  sp_field_types <- set_names(
+    purrr::map(meta, "sp_field_type"),
+    purrr::map_chr(meta, "name")
+  )
+
   live_ids <- set_names(
     purrr::map_chr(meta, \(col) col[["id"]] %||% NA_character_),
     purrr::map_chr(meta, "name")
@@ -264,15 +304,25 @@ compare_sp_list <- function(
         # column may not be meant as a delete. Deleting a column also deletes
         # its values.
         if (is.null(type)) {
+          sp_type <- sp_field_types[[name]]
+
           return(new_change_row(
             object = "column",
             name = name,
             id = live_ids[[name]],
             action = "blocked",
-            note = paste(
-              "The Graph API doesn't return the column type.",
-              "Add it to the definitions or use `delete_sp_list_column()`."
-            )
+            current = sp_type,
+            note = if (is.null(sp_type)) {
+              paste(
+                "The Graph API doesn't return the column type.",
+                "Add it to the definitions or use `delete_sp_list_column()`."
+              )
+            } else {
+              paste(
+                "The SharePoint column type has no Graph API column type.",
+                "Use `delete_sp_list_column()` to delete it."
+              )
+            }
           ))
         }
 
@@ -876,6 +926,10 @@ column_property_diffs <- function(proposed, current) {
 
   current_props <- current[[type]]
 
+  # The type of these columns comes from the SharePoint REST API, which
+  # doesn't return every property, and sharepointr doesn't change them
+  rest_typed <- type %in% sp_column_types_graph_untyped
+
   for (prop in names(proposed[[type]])) {
     value <- proposed[[type]][[prop]]
 
@@ -888,15 +942,22 @@ column_property_diffs <- function(proposed, current) {
         current_props
       )
     ) {
-      diffs <- c(
-        diffs,
-        list(list(
-          property = paste0(type, ".", prop),
-          current = current_props[[prop]],
-          proposed = value,
-          kind = "update"
-        ))
+      diff <- list(
+        property = paste0(type, ".", prop),
+        current = current_props[[prop]],
+        proposed = value,
+        kind = "update"
       )
+
+      if (rest_typed && prop %in% sp_rest_unreadable_props[[type]]) {
+        diff[["kind"]] <- "unverified"
+        diff[["note"]] <- "The current value can't be read."
+      } else if (rest_typed) {
+        diff[["kind"]] <- "blocked"
+        diff[["note"]] <- "Changing this column type isn't supported."
+      }
+
+      diffs <- c(diffs, list(diff))
     }
   }
 
@@ -1006,6 +1067,20 @@ classify_column_change <- function(diff) {
     note = NA_character_
   )
 
+  # Changes with a note from column_property_diffs()
+  if (
+    diff[["kind"]] %in% c("blocked", "unverified") && !is.null(diff[["note"]])
+  ) {
+    return(utils::modifyList(
+      change,
+      list(
+        action = diff[["kind"]],
+        method = NA_character_,
+        note = diff[["note"]]
+      )
+    ))
+  }
+
   if (diff[["kind"]] == "type") {
     return(utils::modifyList(
       change,
@@ -1104,7 +1179,8 @@ sync_sp_list <- function(
   delete = FALSE,
   allow_data_loss = FALSE,
   views = TRUE,
-  folders = TRUE
+  folders = TRUE,
+  rest_types = TRUE
 ) {
   call <- current_env()
   check_bool(dry_run, call = call)
@@ -1119,7 +1195,8 @@ sync_sp_list <- function(
     definitions,
     sp_list = sp_list,
     views = views,
-    folders = folders
+    folders = folders,
+    rest_types = rest_types
   )
   changes[["status"]] <- plan_change_status(
     changes,

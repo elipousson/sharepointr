@@ -139,6 +139,17 @@ sp_column_types_create_unsupported <- c(
   "thumbnail"
 )
 
+#' Column types the Graph API doesn't return
+#'
+#' The Graph API returns columns of these types without a column type key.
+#' `fill_sp_list_column_types()` gets the type with the SharePoint REST API.
+#' @noRd
+sp_column_types_graph_untyped <- c(
+  "hyperlinkOrPicture",
+  "term",
+  "thumbnail"
+)
+
 #' Default property values returned by the Graph API
 #'
 #' Used to drop default values when writing definitions and to treat a
@@ -176,6 +187,13 @@ sp_column_default_values <- list(
   personOrGroup = list(
     allowMultipleSelection = FALSE,
     displayAs = "nameWithPresence"
+  ),
+  hyperlinkOrPicture = list(
+    isPicture = FALSE
+  ),
+  term = list(
+    allowMultipleValues = FALSE,
+    showFullyQualifiedName = FALSE
   )
 )
 

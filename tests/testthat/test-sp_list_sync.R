@@ -213,7 +213,7 @@ test_that("print_changes summarizes planned changes", {
 
 test_that("get_definition_sp_list uses and checks the definition id", {
   new_ms_list <- function(id, display_name = "Projects") {
-    sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+    sp_list <- new_fake_ms_list(properties = NULL)
     sp_list$properties <- list(id = id, displayName = display_name)
     sp_list
   }
@@ -539,8 +539,7 @@ test_that("apply_view_changes checks views before deleting them if the default v
 })
 
 test_that("compare_sp_list only compares views if the definition has views", {
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
-  sp_list$properties <- list(id = "list-1", displayName = "Projects")
+  sp_list <- new_fake_ms_list("list-1", "Projects")
   read_views <- 0
 
   local_mocked_bindings(
@@ -576,8 +575,7 @@ test_that("compare_sp_list only compares views if the definition has views", {
 })
 
 test_that("compare_sp_list explains how to skip views if they can't be read", {
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
-  sp_list$properties <- list(id = "list-1", displayName = "Projects")
+  sp_list <- new_fake_ms_list("list-1", "Projects")
 
   local_mocked_bindings(
     !!!mock_sp_fn(get_sp_list_metadata = function(...) list()),
@@ -1073,4 +1071,94 @@ test_that("apply_folder_changes creates planned folders", {
   expect_identical(created, "Contracts")
   expect_identical(changes[["status"]], c("applied", "failed", "blocked"))
   expect_identical(changes[["note"]][[2]], "Conflict")
+})
+
+test_that("compare_sp_list uses column types from the SharePoint REST API", {
+  sp_list <- new_fake_ms_list("compare-rest-types", "Sites")
+
+  meta <- list(
+    list(id = "id-link", name = "Link", displayName = "Link"),
+    list(id = "id-old-link", name = "OldLink", displayName = "Old Link"),
+    list(id = "id-tags", name = "Tags", displayName = "Tags"),
+    list(id = "id-allday", name = "fAllDayEvent", displayName = "All Day")
+  )
+  fields <- list(
+    value = list(
+      list(InternalName = "Link", TypeAsString = "URL", DisplayFormat = 0L),
+      list(InternalName = "OldLink", TypeAsString = "URL", DisplayFormat = 0L),
+      list(InternalName = "Tags", TypeAsString = "TaxonomyFieldTypeMulti"),
+      list(InternalName = "fAllDayEvent", TypeAsString = "AllDayEvent")
+    )
+  )
+  local_mocked_bindings(
+    !!!mock_sp_fn(get_sp_list_metadata = function(...) meta),
+    sp_list_rest_request = function(...) fields
+  )
+
+  definition <- new_sp_list_definition(
+    display_name = "Sites",
+    columns = list(
+      create_hyperlink_column("Link", is_picture = TRUE),
+      list(
+        name = "Tags",
+        displayName = "Tags",
+        term = list(allowMultipleValues = TRUE, showFullyQualifiedName = TRUE)
+      )
+    )
+  )
+
+  changes <- compare_sp_list(definition, sp_list = sp_list)
+  rows <- split(changes, changes[["name"]])
+
+  # A column with a type from the REST API is deleted like other columns
+  expect_identical(rows$OldLink$action, "delete")
+  expect_identical(rows$OldLink$current[[1]], "hyperlinkOrPicture")
+
+  # Changes to a column type property are blocked
+  expect_identical(rows$Link$property, "hyperlinkOrPicture.isPicture")
+  expect_identical(rows$Link$action, "blocked")
+
+  # Term properties the REST API doesn't return are unverified
+  expect_identical(rows$Tags$property, "term.showFullyQualifiedName")
+  expect_identical(rows$Tags$action, "unverified")
+  expect_identical(
+    plan_change_status(rows$Tags, delete = TRUE, allow_data_loss = TRUE),
+    "skipped"
+  )
+
+  # A SharePoint type without a Graph type is blocked and named
+  expect_identical(rows$fAllDayEvent$action, "blocked")
+  expect_identical(rows$fAllDayEvent$current[[1]], "AllDayEvent")
+
+  # rest_types = FALSE blocks every column without a type
+  changes <- compare_sp_list(definition, sp_list = sp_list, rest_types = FALSE)
+  expect_identical(
+    changes[["action"]][changes[["name"]] == "OldLink"],
+    "blocked"
+  )
+})
+
+test_that("compare_sp_list blocks columns without a type if REST fails", {
+  sp_list <- new_fake_ms_list("compare-rest-fails", "Sites")
+
+  local_mocked_bindings(
+    !!!mock_sp_fn(get_sp_list_metadata = function(...) live_meta),
+    sp_list_rest_request = function(...) cli::cli_abort("No REST token.")
+  )
+
+  definitions <- new_sp_list_definition(
+    display_name = "Sites",
+    columns = list(
+      create_text_column("Notes"),
+      create_choice_column("Status", c("a", "b")),
+      create_number_column("Amount", decimal_places = "automatic"),
+      create_boolean_column("OldColumn")
+    )
+  )
+
+  expect_warning(
+    changes <- compare_sp_list(definitions, sp_list = sp_list),
+    "Can't get the column type of 1 column"
+  )
+  expect_identical(changes[["action"]][changes[["name"]] == "Link"], "blocked")
 })

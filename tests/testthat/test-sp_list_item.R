@@ -1830,3 +1830,61 @@ test_that("list item functions send the Prefer header only for hyperlink and geo
     list(Url = "https://example.com/")
   )
 })
+
+test_that("sp_list_select_field_names() selects IDs for single value lookup columns", {
+  col_metadata <- list(
+    Title = list(name = "Title", text = list()),
+    Owner = list(name = "Owner", personOrGroup = list()),
+    Owners = list(
+      name = "Owners",
+      personOrGroup = list(allowMultipleSelection = TRUE)
+    ),
+    Ref = list(name = "Ref", lookup = list(listId = "l")),
+    Refs = list(name = "Refs", lookup = list(allowMultipleValues = TRUE)),
+    ItemChildCount = list(name = "ItemChildCount", lookup = list())
+  )
+
+  expect_identical(
+    sp_list_select_field_names(col_metadata),
+    c(
+      "Title",
+      "OwnerLookupId",
+      "Owners",
+      "RefLookupId",
+      "Refs",
+      "ItemChildCount"
+    )
+  )
+})
+
+test_that("fill_multi_lookup_ids() fills IDs from multiple value lookup records", {
+  items <- data.frame(Title = c("A", "B", "C"))
+  # Records as data frames (simplified) and as lists
+  items$Owners <- list(
+    data.frame(LookupId = 280L, LookupValue = "Person", Email = "p@x.com"),
+    NULL,
+    list(
+      list(LookupId = 1L, LookupValue = "X"),
+      list(LookupId = 2L, LookupValue = "Y")
+    )
+  )
+  items$OwnersLookupId <- list(NULL, NULL, NULL)
+  items$Tags <- list(c("a", "b"), NULL, "c")
+  items$Refs <- list(NULL, data.frame(LookupId = 5L, LookupValue = "E"), NULL)
+
+  filled <- fill_multi_lookup_ids(items)
+
+  expect_identical(filled$OwnersLookupId, list(280L, NULL, c(1L, 2L)))
+  # A missing ID column is added
+  expect_identical(filled$RefsLookupId, list(NULL, 5L, NULL))
+  # Other list-columns aren't changed
+  expect_false(has_name(filled, "TagsLookupId"))
+  expect_identical(filled$Tags, items$Tags)
+
+  # Existing IDs aren't replaced
+  items$OwnersLookupId <- list(9L, NULL, NULL)
+  expect_identical(
+    fill_multi_lookup_ids(items)$OwnersLookupId,
+    list(9L, NULL, NULL)
+  )
+})

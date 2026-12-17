@@ -118,10 +118,9 @@ list_sp_list_items <- function(
     # Get editable or visible columns
     select <- c(
       "ID",
-      names(pull_sp_list_cols(
-        col_metadata,
-        col_type = select_type
-      ))
+      sp_list_select_field_names(
+        col_metadata[pull_sp_list_cols(col_metadata, col_type = select_type)]
+      )
     )
   }
 
@@ -425,6 +424,7 @@ get_sp_list_items <- function(
   }
 
   list_items <- vctrs::vec_rbind(ptype_df, list_values$fields)
+  list_items <- fill_multi_lookup_ids(list_items)
 
   # Graph returns an "@odata.etag" annotation with the fields for each item.
   # It isn't used, so it is only kept in the raw values (all_metadata = TRUE).
@@ -3133,4 +3133,103 @@ sp_list_as_ptype_data_frame <- function(
     !!!purrr::map(col_metadata, sp_list_col_ptype),
     .name_repair = "minimal"
   )
+}
+
+#' Get the field names to select for list columns
+#'
+#' Selecting a lookup or person column by name returns its display value (e.g.
+#' a person's name), so a single value column is selected as
+#' `"{name}LookupId"` to get the ID. The Graph API doesn't return
+#' `"{name}LookupId"` for a multiple value column, so it is selected by name
+#' and the IDs are filled in by `fill_multi_lookup_ids()`.
+#' @param col_metadata A named list of column metadata (e.g. from
+#'   `pull_sp_list_cols()`).
+#' @returns A character vector of field names.
+#' @noRd
+sp_list_select_field_names <- function(col_metadata) {
+  col_names <- purrr::map_chr(
+    col_metadata,
+    \(x) x[["name"]] %||% NA_character_
+  )
+  col_names[is.na(col_names)] <- names(col_metadata)[is.na(col_names)]
+
+  is_single_lookup <- purrr::map_lgl(
+    col_metadata,
+    \(x) {
+      any(has_name(x, c("lookup", "personOrGroup"))) &&
+        !sp_list_col_is_multi(x)
+    }
+  ) &
+    !(col_names %in% sp_list_lookup_exempt_colnames)
+
+  col_names[is_single_lookup] <- paste0(col_names[is_single_lookup], "LookupId")
+  unname(col_names)
+}
+
+#' Fill in the IDs of multiple value lookup and person columns
+#'
+#' The Graph API doesn't return a `"{name}LookupId"` field for a multiple value
+#' lookup or person column. The IDs are only returned in the `"{name}"` field
+#' (a list of records with `LookupId` and `LookupValue`, and `Email` for a
+#' person). This fills an empty `"{name}LookupId"` column with the IDs from the
+#' records so they can be read and written back.
+#' @param items A data frame of list items.
+#' @returns `items` with a `"{name}LookupId"` list-column of integer IDs (or
+#'   `NULL` for an item without values) for each `"{name}"` column of lookup
+#'   records.
+#' @noRd
+fill_multi_lookup_ids <- function(items) {
+  for (nm in names(items)) {
+    x <- items[[nm]]
+
+    if (!is.list(x) || is.data.frame(x) || endsWith(nm, "LookupId")) {
+      next
+    }
+
+    is_records <- purrr::map_lgl(x, is_lookup_records)
+    is_blank <- purrr::map_lgl(x, \(v) is.null(v) || all(is.na(v)))
+
+    if (!any(is_records) || !all(is_records | is_blank)) {
+      next
+    }
+
+    id_nm <- paste0(nm, "LookupId")
+    current <- items[[id_nm]]
+
+    if (
+      !is.null(current) &&
+        !all(purrr::map_lgl(current, \(v) is.null(v) || all(is.na(v))))
+    ) {
+      next
+    }
+
+    items[[id_nm]] <- purrr::map(
+      x,
+      \(v) if (is_lookup_records(v)) lookup_record_ids(v)
+    )
+  }
+
+  items
+}
+
+#' Is a value a set of lookup records (with a `LookupId` for each)?
+#' @noRd
+is_lookup_records <- function(x) {
+  if (is.data.frame(x)) {
+    return(has_name(x, "LookupId"))
+  }
+
+  is.list(x) &&
+    length(x) > 0 &&
+    all(purrr::map_lgl(x, \(r) is.list(r) && has_name(r, "LookupId")))
+}
+
+#' Get the IDs from lookup records
+#' @noRd
+lookup_record_ids <- function(x) {
+  if (is.data.frame(x)) {
+    return(as.integer(x[["LookupId"]]))
+  }
+
+  as.integer(purrr::map_dbl(x, \(r) as.numeric(r[["LookupId"]])))
 }

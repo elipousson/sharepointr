@@ -161,6 +161,7 @@ changed.</p></li>
 <span>  sp_list <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  display_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  description <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  settings <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  site_url <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  site <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -262,6 +263,13 @@ included in the URL.</p></dd>
 <dt id="arg-display-name">display_name<a class="anchor" aria-label="anchor" href="#arg-display-name"></a></dt>
 <dd><p>Display name to replace existing display name. Used by
 <code>update_sp_list()</code>.</p></dd>
+
+
+<dt id="arg-settings">settings<a class="anchor" aria-label="anchor" href="#arg-settings"></a></dt>
+<dd><p>Optional. List settings from <code><a href="sp_list_settings.html">sp_list_settings()</a></code> (e.g.
+<code>sp_list_settings(item_write = "none")</code> to make the list read only). Used
+by <code>update_sp_list()</code>. Applied with the SharePoint REST API after the
+display name and description are updated, which needs a delegated login.</p></dd>
 
 
 <dt id="arg-drive-name-drive-id">drive_name, drive_id<a class="anchor" aria-label="anchor" href="#arg-drive-name-drive-id"></a></dt>

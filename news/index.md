@@ -4,6 +4,28 @@
 
 ### Added
 
+- [`update_sp_list()`](https://elipousson.github.io/sharepointr/reference/create_sp_list.md)
+  gains a `settings` argument for list settings created with the new
+  [`sp_list_settings()`](https://elipousson.github.io/sharepointr/reference/sp_list_settings.md).
+  [`sp_list_settings()`](https://elipousson.github.io/sharepointr/reference/sp_list_settings.md)
+  checks the options without making requests and supports the list’s
+  item-level permissions: `item_read` (`"all"` or `"own"` items) and
+  `item_write` (`"all"`, `"own"`, or `"none"`).
+  `sp_list_settings(item_write = "none")` makes a list read only for
+  users who can’t manage it, without breaking permission inheritance.
+  Settings are applied with the SharePoint REST API (a delegated login
+  is required).
+  [`update_sp_list()`](https://elipousson.github.io/sharepointr/reference/create_sp_list.md)
+  no longer calls the Graph API when only `settings` is supplied.
+  (2026-12-17)
+- Add
+  [`list_sp_permissions()`](https://elipousson.github.io/sharepointr/reference/list_sp_permissions.md)
+  to list who has access to a SharePoint list or list item (SharePoint
+  groups, users, Microsoft Entra groups, applications, and sharing
+  links) with the Microsoft Graph API. Each row has the SharePoint
+  principal id, the role (`read`, `write`, or `owner`), and whether the
+  permission is inherited. Graph returns permissions for users who can’t
+  list role assignments with the SharePoint REST API. (2026-12-17)
 - [`upload_sp_list_image()`](https://elipousson.github.io/sharepointr/reference/upload_sp_list_image.md)
   uploads an image to the folder SharePoint uses for list images
   (`SiteAssets/Lists/{list id}`) and returns the value to write to an

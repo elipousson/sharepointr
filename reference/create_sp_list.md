@@ -71,6 +71,7 @@ update_sp_list(
   sp_list = NULL,
   display_name = NULL,
   description = NULL,
+  settings = NULL,
   ...,
   site_url = NULL,
   site = NULL,
@@ -178,6 +179,15 @@ delete_sp_list(
 
   Display name to replace existing display name. Used by
   `update_sp_list()`.
+
+- settings:
+
+  Optional. List settings from
+  [`sp_list_settings()`](https://elipousson.github.io/sharepointr/reference/sp_list_settings.md)
+  (e.g. `sp_list_settings(item_write = "none")` to make the list read
+  only). Used by `update_sp_list()`. Applied with the SharePoint REST
+  API after the display name and description are updated, which needs a
+  delegated login.
 
 - drive_name, drive_id:
 

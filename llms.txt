@@ -433,6 +433,8 @@ for the time being.
 - [`list_sp_pages()`](https://elipousson.github.io/sharepointr/reference/list_sp_pages.md)
   [`get_sp_page()`](https://elipousson.github.io/sharepointr/reference/list_sp_pages.md)
   : List SharePoint pages or get a single SharePoint page
+- [`list_sp_permissions()`](https://elipousson.github.io/sharepointr/reference/list_sp_permissions.md)
+  : List the permissions on a SharePoint list or list item
 - [`list_sp_site_user_info()`](https://elipousson.github.io/sharepointr/reference/list_sp_site_user_info.md)
   **\[experimental\]** : List items from the hidden SharePoint "User
   Information List"
@@ -477,6 +479,8 @@ for the time being.
   [`get_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)
   [`get_sp_list_item()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)
   : Get, list, update, and delete SharePoint list items
+- [`sp_list_settings()`](https://elipousson.github.io/sharepointr/reference/sp_list_settings.md)
+  : Set SharePoint list settings
 - [`get_sp_plan()`](https://elipousson.github.io/sharepointr/reference/sp_plan.md)
   [`list_sp_plans()`](https://elipousson.github.io/sharepointr/reference/sp_plan.md)
   : Get a SharePoint plan or list SharePoint plans

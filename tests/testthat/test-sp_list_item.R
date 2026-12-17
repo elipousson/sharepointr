@@ -114,7 +114,7 @@ test_that("append_field_odata_types() annotates multi-value fields from list-col
   )
 })
 
-test_that("unwrap_list_fields() and sfc_cols_as_wkt() prepare list item fields", {
+test_that("unwrap_list_fields() and coerce = 'geometry' prepare list item fields", {
   expect_identical(
     unwrap_list_fields(list(Title = "A", Choices = list(c("B", "C")))),
     list(Title = "A", Choices = c("B", "C"))
@@ -129,14 +129,16 @@ test_that("unwrap_list_fields() and sfc_cols_as_wkt() prepare list item fields",
   )
 
   # sf data frames have the geometry column converted to WKT
-  wkt_data <- sfc_cols_as_wkt(data)
+  wkt_data <- coerce_sp_list_values(data, coerce = "geometry")
   expect_false(inherits(wkt_data, "sf"))
   expect_identical(wkt_data[["geometry"]], "POINT (1 2)")
 
   # sfc list elements are converted to WKT instead of being unwrapped
   fields <- as.list(sf::st_drop_geometry(data))
   fields[["geometry"]] <- data[["geometry"]]
-  fields <- unwrap_list_fields(sfc_cols_as_wkt(fields))
+  fields <- unwrap_list_fields(
+    coerce_sp_list_values(fields, coerce = "geometry")
+  )
 
   expect_identical(fields[["geometry"]], "POINT (1 2)")
   expect_identical(fields[["Choices"]], c("B", "C"))

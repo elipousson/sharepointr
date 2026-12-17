@@ -2195,8 +2195,8 @@ as_lookup_id_integer <- function(x, name, call = caller_env()) {
 #' each list-column value as a length 1 list (e.g. `list(c("A", "B"))`). This
 #' unwraps those values (e.g. to `c("A", "B")`) so they can be recognized as
 #' multi-value fields and serialized as a JSON array instead of a nested array.
-#' `sfc` columns are not unwrapped and should be converted with
-#' `sfc_cols_as_wkt()` first.
+#' `sfc` columns are not unwrapped and should be converted to WKT with
+#' `coerce_sp_list_values(coerce = "geometry")` first.
 #' @returns `fields` with any length 1 list values replaced by their contents.
 #' @noRd
 unwrap_list_fields <- function(fields) {
@@ -2217,33 +2217,6 @@ unwrap_list_fields <- function(fields) {
 
   fields[is_wrapped] <- purrr::map(fields[is_wrapped], \(x) x[[1]])
   fields
-}
-
-#' Convert sfc columns to well-known text
-#'
-#' Converts any `sfc` column (including the active geometry column of an `sf`
-#' object) in a data frame or list to a character vector of well-known text
-#' (WKT) so geometry can be written to a SharePoint text column.
-#' @returns `data` with any `sfc` columns converted to character vectors and
-#'   the `sf` class dropped.
-#' @noRd
-sfc_cols_as_wkt <- function(data) {
-  is_sfc <- purrr::map_lgl(data, \(x) inherits(x, "sfc"))
-
-  if (!any(is_sfc)) {
-    return(data)
-  }
-
-  check_installed("sf")
-
-  wkt <- purrr::map(data[is_sfc], sf::st_as_text)
-
-  if (inherits(data, "sf")) {
-    data <- sf::st_drop_geometry(data)
-  }
-
-  data[names(wkt)] <- wkt
-  data
 }
 
 #' Coerce list item values to match list column types
@@ -2283,7 +2256,15 @@ coerce_sp_list_values <- function(
       )
     }
 
-    data <- sfc_cols_as_wkt(data)
+    # Convert geometry to well-known text (WKT) and drop the sf class
+    check_installed("sf", call = call)
+    wkt <- purrr::map(data[is_sfc], sf::st_as_text)
+
+    if (inherits(data, "sf")) {
+      data <- sf::st_drop_geometry(data)
+    }
+
+    data[names(wkt)] <- wkt
   }
 
   data <- rename_sp_lookup_fields(data, specs)

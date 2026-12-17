@@ -27,7 +27,9 @@ NULL
 #' @inheritDotParams get_sp_site
 #' @param default_drive_name Drive name string used only if input is a document
 #'   URL and drive name is not part of the URL. Defaults to
-#'   `getOption("sharepointr.default_drive_name", "Documents")`
+#'   `getOption("sharepointr.default_drive_name", "Documents")`. If
+#'   `drive_name`, `drive_id`, and `drive_url` are all `NULL`, the default
+#'   document library for the site is used.
 #' @param cache If `TRUE`, cache drive to a file using [cache_sp_drive()].
 #' @param refresh If `TRUE`, get a new drive even if the existing drive is
 #'   cached as a local option. If `FALSE`, use the cached `ms_drive` object if
@@ -159,7 +161,8 @@ get_sp_drive <- function(
 
   check_ms_site(site, call = call)
 
-  check_exclusive_strings(drive_name, drive_id, call = call)
+  # Without a drive name or id, the site's default document library is used
+  check_exclusive_strings(drive_name, drive_id, require = FALSE, call = call)
 
   drive <- site$get_drive(drive_name = drive_name, drive_id = drive_id)
 

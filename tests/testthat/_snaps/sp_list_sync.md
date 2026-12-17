@@ -13,7 +13,7 @@
       7       NewFlag        add                    <NA>  graph     FALSE
       8     Validated        add                    <NA>  graph     FALSE
       9  NewThumbnail        add                    <NA>  graph     FALSE
-      10    OldColumn     delete                    <NA>   <NA>     FALSE
+      10    OldColumn     delete                    <NA>   <NA>      TRUE
                                                           note
       1                                                   <NA>
       2                                                   <NA>
@@ -24,7 +24,7 @@
       7                                                   <NA>
       8    Validation is applied with the SharePoint REST API.
       9                                                   <NA>
-      10                                                  <NA>
+      10  The column values are deleted and can't be restored.
 
 # compare_sp_list errors for data frame metadata
 
@@ -43,11 +43,12 @@
       * update Notes text.allowMultipleLines: FALSE -> TRUE [REST]
       x blocked Amount type: "number" -> "text" (The column type can't be changed.)
       * add NewFlag (boolean)
-      ! delete Status
+      ! delete Status (The column values are deleted and can't be restored.)
       x blocked Link (The Graph API doesn't return the column type. Add it to the
         definitions or use `delete_sp_list_column()`.)
-      ! delete OldColumn
+      ! delete OldColumn (The column values are deleted and can't be restored.)
       Set `delete = TRUE` to delete columns and views.
+      Set `allow_data_loss = TRUE` to apply changes that may cause data loss.
       Dry run: no changes made. Set `dry_run = FALSE` to apply.
 
 # get_definition_sp_list uses and checks the definition id

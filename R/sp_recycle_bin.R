@@ -37,6 +37,9 @@
 #' SharePoint admin center (Active sites > Membership > Site admins).
 #'
 #' @inheritParams sp_dir_info
+#' @param site_url A SharePoint site URL. Used to get the drive if `drive` is
+#'   `NULL`. Without `drive_name` or `drive_id`, the default document library
+#'   for the site is used.
 #' @param path Path to a folder in the drive. If `NULL` (default), items deleted
 #'   from the entire drive are listed.
 #' @param filter Optional. A string with an OData filter expression used to

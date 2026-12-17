@@ -50,6 +50,10 @@ and \code{include_folders} are only used for a \code{ms_list} object. For
 \item{display_name}{List display name. Used by \code{\link[=as_sp_list_definition]{as_sp_list_definition()}}
 if \code{x} is an unnamed list of column definitions.}
 
+\item{sp_list}{For \code{\link[=get_sp_list_definition]{get_sp_list_definition()}}, a \code{ms_list} object (e.g.
+from \code{\link[=get_sp_list]{get_sp_list()}}). If \code{NULL}, the list is found with arguments passed
+to \code{\link[=get_sp_list]{get_sp_list()}} with \code{...} (e.g. \code{list_name} and \code{site_url}).}
+
 \item{keep}{One of "visible" (default) or "all". Use "all" to include
 hidden columns in the definition. See \code{\link[=get_sp_list_metadata]{get_sp_list_metadata()}}.}
 

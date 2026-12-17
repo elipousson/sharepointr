@@ -64,10 +64,12 @@ blocked (if not). Ignored if \code{sp_list} is a list of column metadata.}
 changing the list.}
 
 \item{delete}{If \code{TRUE}, delete columns and views that aren't in the
-definitions. Defaults to \code{FALSE}.}
+definitions. Defaults to \code{FALSE}. Deleting a column also deletes its
+values, so columns are only deleted if \code{allow_data_loss = TRUE} too.}
 
 \item{allow_data_loss}{If \code{TRUE}, apply changes that may cause data loss
-(see details). Defaults to \code{FALSE}.}
+(see details), including deleting columns if \code{delete = TRUE}. Defaults to
+\code{FALSE}.}
 }
 \value{
 \code{\link[=compare_sp_list]{compare_sp_list()}} returns a data frame with one row per added or

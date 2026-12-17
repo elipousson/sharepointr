@@ -169,3 +169,27 @@ test_that("delete_sp_drive won't delete the default library", {
     "default document library"
   )
 })
+
+test_that(".get_sp_drive() uses the default document library without a drive name or id", {
+  requested <- list()
+  site <- structure(new.env(), class = c("ms_site", "ms_object"))
+  site$get_drive <- function(drive_name = NULL, drive_id = NULL) {
+    requested[[length(requested) + 1]] <<- list(
+      drive_name = drive_name,
+      drive_id = drive_id
+    )
+    "drive"
+  }
+  local_mocked_bindings(check_ms_site = function(...) invisible(NULL))
+
+  expect_identical(.get_sp_drive(site = site), "drive")
+  expect_identical(requested[[1]], list(drive_name = NULL, drive_id = NULL))
+
+  .get_sp_drive(drive_name = "Shared Documents", site = site)
+  expect_identical(requested[[2]][["drive_name"]], "Shared Documents")
+
+  expect_error(
+    .get_sp_drive(drive_name = "A", drive_id = "b", site = site),
+    "drive_name"
+  )
+})

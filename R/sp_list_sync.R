@@ -329,12 +329,16 @@ compare_sp_list <- function(
           ))
         }
 
+        # Deleting a column deletes its values, and deleted list columns
+        # can't be restored
         new_change_row(
           object = "column",
           name = name,
           id = live_ids[[name]],
           action = "delete",
-          current = type
+          current = type,
+          data_loss = TRUE,
+          note = "The column values are deleted and can't be restored."
         )
       }
     )
@@ -1172,9 +1176,11 @@ classify_column_change <- function(diff) {
 #' @param dry_run If `TRUE` (default), print the planned changes without
 #'   changing the list.
 #' @param delete If `TRUE`, delete columns and views that aren't in the
-#'   definitions. Defaults to `FALSE`.
+#'   definitions. Defaults to `FALSE`. Deleting a column also deletes its
+#'   values, so columns are only deleted if `allow_data_loss = TRUE` too.
 #' @param allow_data_loss If `TRUE`, apply changes that may cause data loss
-#'   (see details). Defaults to `FALSE`.
+#'   (see details), including deleting columns if `delete = TRUE`. Defaults to
+#'   `FALSE`.
 #' @export
 sync_sp_list <- function(
   definitions,

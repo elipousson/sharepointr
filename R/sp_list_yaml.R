@@ -830,6 +830,9 @@ as_column_body <- function(col) {
 }
 
 #' @rdname sp_list_definition
+#' @param sp_list For [get_sp_list_definition()], a `ms_list` object (e.g.
+#'   from [get_sp_list()]). If `NULL`, the list is found with arguments passed
+#'   to [get_sp_list()] with `...` (e.g. `list_name` and `site_url`).
 #' @param keep One of "visible" (default) or "all". Use "all" to include
 #'   hidden columns in the definition. See [get_sp_list_metadata()].
 #' @param keep_defaults If `FALSE` (default), drop properties with the default

@@ -40,7 +40,9 @@ method for SharePoint site object.}
 information. If \code{drive_name} is a URL, it is used as \code{drive_url}.}
     \item{\code{default_drive_name}}{Drive name string used only if input is a document
 URL and drive name is not part of the URL. Defaults to
-\code{getOption("sharepointr.default_drive_name", "Documents")}}
+\code{getOption("sharepointr.default_drive_name", "Documents")}. If
+\code{drive_name}, \code{drive_id}, and \code{drive_url} are all \code{NULL}, the default
+document library for the site is used.}
     \item{\code{cache}}{If \code{TRUE}, cache drive to a file using \code{\link[=cache_sp_drive]{cache_sp_drive()}}.}
     \item{\code{refresh}}{If \code{TRUE}, get a new drive even if the existing drive is
 cached as a local option. If \code{FALSE}, use the cached \code{ms_drive} object if

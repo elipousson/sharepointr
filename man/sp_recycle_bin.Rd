@@ -69,6 +69,10 @@ method for SharePoint site object.}
 \item{drive}{A \code{ms_drive} object. If \code{drive} is supplied, \code{drive_name} and
 \code{drive_id} are ignored.}
 
+\item{site_url}{A SharePoint site URL. Used to get the drive if \code{drive} is
+\code{NULL}. Without \code{drive_name} or \code{drive_id}, the default document library
+for the site is used.}
+
 \item{items}{A data frame returned by \code{\link[=list_sp_recycle_bin]{list_sp_recycle_bin()}} (or a subset of
 its rows).}
 

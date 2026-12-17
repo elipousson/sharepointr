@@ -9,3 +9,4 @@
 ^\.github$
 ^vignettes/articles$
 ^dev$
+^TODO\.md$

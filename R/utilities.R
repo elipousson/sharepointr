@@ -453,7 +453,9 @@ label_cols <- function(
 utils::globalVariables(
   c(
     ".fields",
+    ".multi_fields",
     ".sp_list",
+    "dots",
     "fn",
     "item_id",
     "x"

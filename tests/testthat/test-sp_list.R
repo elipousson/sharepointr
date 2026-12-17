@@ -431,7 +431,7 @@ test_that("update_sp_list_lookup_items matches items to lookup list items", {
   )
 
   # Minimal stand-in for a Microsoft365R::ms_list
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
 
   lookup_list_data <- data.frame(
     id = c("10", "20", "30"),
@@ -538,7 +538,7 @@ test_that("update_sp_list_lookup_items supports a different lookup join column a
   )
 
   # Minimal stand-in for a Microsoft365R::ms_list
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
 
   data <- data.frame(
     id = c("1", "2"),
@@ -704,7 +704,7 @@ test_that("fmt_sp_list_lookup_items formats lookup columns in a data frame or li
 
 test_that("get_sp_lookup_list gets lookup lists from the same site", {
   new_ms_list <- function(name, site_id) {
-    sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+    sp_list <- new_fake_ms_list(properties = NULL)
     sp_list$properties <- list(
       name = name,
       parentReference = list(siteId = site_id)
@@ -758,7 +758,7 @@ test_that("get_sp_lookup_list gets lookup lists from the same site", {
 
 test_that("create_sp_list_lookup_column and create_sp_list_person_column create column definitions", {
   new_ms_list <- function(id, site_id) {
-    sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+    sp_list <- new_fake_ms_list(properties = NULL)
     sp_list$properties <- list(
       id = id,
       parentReference = list(siteId = site_id)
@@ -829,7 +829,7 @@ test_that("get_sp_list_column() and update_sp_list_column() use list metadata fo
   )
 
   ops <- list()
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(
     op = "",
     body = NULL,
@@ -881,7 +881,7 @@ test_that("get_sp_list_column() and update_sp_list_column() use list metadata fo
 
 test_that("get_sp_list() returns the matching site list for a list name", {
   new_ms_list <- function(name, id) {
-    sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+    sp_list <- new_fake_ms_list(properties = NULL)
     sp_list$properties <- list(name = name, id = id)
     sp_list
   }

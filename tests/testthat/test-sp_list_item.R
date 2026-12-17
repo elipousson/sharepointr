@@ -265,7 +265,7 @@ test_that("update_sp_list_items() updates items from a data frame or a list of r
   # Minimal stand-in for a Microsoft365R::ms_list that records update calls
   updates <- new.env()
   updates$calls <- list()
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(op, body, encode, http_verb) {
     expect_identical(http_verb, "PATCH")
     updates$calls[[sub("^items/", "", op)]] <- body[["fields"]]
@@ -386,7 +386,7 @@ test_that("create_sp_list_items() creates items with multi-value fields", {
   # Minimal stand-in for a Microsoft365R::ms_list that records create calls
   creates <- new.env()
   creates$bodies <- list()
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(op, body, http_verb) {
     creates$bodies <- c(creates$bodies, list(body))
   }
@@ -432,7 +432,7 @@ test_that("delete_sp_list_items() accepts ids, a data frame, or a list of record
   # Minimal stand-in for a Microsoft365R::ms_list that records delete calls
   deletes <- new.env()
   deletes$ops <- character(0)
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(op, http_verb) {
     deletes$ops <- c(deletes$ops, paste(http_verb, op))
   }
@@ -567,7 +567,7 @@ local_fake_item_list <- function(env = parent.frame()) {
   requests$n_get_list <- 0
   requests$n_metadata <- 0
 
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(
     op,
     body = NULL,

@@ -1,9 +1,3 @@
-new_fake_ms_list <- function(id = "list-1") {
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
-  sp_list$properties <- list(id = id, displayName = "Projects")
-  sp_list
-}
-
 # A view as returned by the SharePoint REST API with expanded ViewFields
 rest_view <- function(
   id,

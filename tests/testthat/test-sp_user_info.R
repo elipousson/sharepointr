@@ -48,7 +48,7 @@ test_that("update_sp_list_person_items matches users from the User Information L
   )
 
   # Minimal stand-in for a Microsoft365R::ms_list
-  sp_list <- structure(new.env(), class = c("ms_list", "ms_object"))
+  sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$properties <- list(parentReference = list(siteId = "site-123"))
 
   # Hidden users (c@example.com) are not matched by default

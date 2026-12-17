@@ -33,13 +33,23 @@
 #' name\]/\[drive name (with possible "Shared" prefix)\]/\[folder path\]/\[folder
 #' name\]/?\[additional query parameters\]
 #'
-#' SharePoint Planner URL:
+#' Planner URL (parsed into `plan_id`, `task_id`, `group_id`, and `tenant_id`
+#' with any parts that aren't in the URL set to `NULL`):
+#'
+#' https://planner.cloud.microsoft/ui/web/plan/\[plan id\]/view/board?tid=\[tenant
+#' id\]
+#'
+#' https://planner.cloud.microsoft/ui/web/v1/plan/\[plan id\]?tid=\[tenant id\]
+#' (share link)
+#'
+#' https://planner.cloud.microsoft/ui/web/v1/plan/\[plan
+#' id\]/view/board/task/\[task id\]?tid=\[tenant id\] (task)
+#'
+#' https://planner.cloud.microsoft/\[organization domain name\]/... (guest
+#' access)
 #'
 #' https://tasks.office.com/\[tenant\].onmicrosoft.com/en-US/Home/Planner/#/
-#' plantaskboard?groupId=\[Group ID\]&planId=\[Plan ID\] (former)
-#'
-#' https://planner.cloud.microsoft/webui/v1/plan/\[Plan ID\]?tid=\[tenant\]
-#' (current)
+#' plantaskboard?groupId=\[group id\]&planId=\[plan id\] (former)
 #'
 #' SharePoint Document Library (or Drive) URL:
 #'
@@ -57,7 +67,9 @@ sp_url_parse <- function(url) {
   call <- current_env()
   check_url(url, call = call)
 
-  # TODO: Add parsing for Planner URLs
+  if (is_planner_url(url)) {
+    return(sp_planner_url_parse(url, call = call))
+  }
 
   if (is_sp_site_page_url(url)) {
     return(c(
@@ -330,4 +342,53 @@ sp_drive_url_parse <- function(
       "site_url" = sp_site_url_build(parts, url = url, call = call)
     )
   )
+}
+
+#' Is a URL a Planner URL?
+#' @noRd
+is_planner_url <- function(x) {
+  is_url(x) &
+    grepl(
+      "^https?://(planner\\.cloud\\.microsoft|tasks\\.office\\.com)(/|$)",
+      x,
+      ignore.case = TRUE
+    )
+}
+
+#' Parse a Planner URL
+#'
+#' Gets the plan id (and task, group, and tenant ids, if included) from a
+#' current Planner URL (`/plan/{plan id}` and `/task/{task id}` path segments
+#' and a `tid` query parameter, with an optional organization domain name
+#' before the path for guest access) or a former tasks.office.com URL
+#' (`planId`, `taskId`, and `groupId` parameters after the `#`).
+#' @returns A list with `plan_id`, `task_id`, `group_id`, and `tenant_id`.
+#'   Parts that aren't in the URL are `NULL`.
+#' @noRd
+sp_planner_url_parse <- function(url, call = caller_env()) {
+  check_string(url, call = call)
+
+  id <- "([A-Za-z0-9_-]+)"
+  match_part <- function(pattern) {
+    value <- regmatches(url, regexec(pattern, url, perl = TRUE))[[1]]
+    if (length(value) == 2) value[[2]]
+  }
+
+  parts <- list(
+    plan_id = match_part(paste0("/plan/", id)) %||%
+      match_part(paste0("[?&]planId=", id)),
+    task_id = match_part(paste0("/task/", id)) %||%
+      match_part(paste0("[?&]taskId=", id)),
+    group_id = match_part("[?&]groupId=([0-9A-Fa-f-]+)"),
+    tenant_id = match_part("[?&]tid=([0-9A-Fa-f-]+)")
+  )
+
+  if (is.null(parts[["plan_id"]])) {
+    cli_abort(
+      "Can't find a plan id in the Planner URL {.url {url}}.",
+      call = call
+    )
+  }
+
+  parts
 }

@@ -17,7 +17,10 @@ NULL
 #' @rdname sp_plan
 #' @name get_sp_plan
 #' @param plan_title,plan_id Planner title or ID. Exactly one of the two
-#'   arguments must be supplied.
+#'   arguments must be supplied. Either can also be a Planner URL (e.g.
+#'   `"https://planner.cloud.microsoft/ui/web/plan/{plan id}/view/board"`),
+#'   which is used for the plan ID. A Planner URL doesn't include the site, so
+#'   `site` or `site_url` is still required.
 #' @inheritParams Microsoft365R::ms_plan
 #' @returns For [get_sp_plan()], a `ms_plan` class object or a 1 row data frame
 #'   with a "ms_plan" column.
@@ -34,8 +37,9 @@ get_sp_plan <- function(
   # this function's frame. `call` is passed to helpers (also inside lambdas,
   # where `caller_env()` would be the lambda).
   call <- current_env()
+  plan_id <- sp_plan_id_from_url(plan_title, plan_id, call = call)
   if (is_url(plan_title)) {
-    site_url <- site_url %||% plan_title
+    plan_title <- NULL
   }
 
   grp <- get_sp_group(
@@ -99,4 +103,32 @@ list_sp_plans <- function(
     obj_col = "ms_plan",
     .error_call = call
   )
+}
+
+#' Get a plan id from a Planner URL
+#'
+#' @returns The plan id parsed from `plan_title` or `plan_id` if either is a
+#'   Planner URL, and otherwise `plan_id`. Errors if a URL isn't a Planner URL
+#'   or both arguments are supplied.
+#' @noRd
+sp_plan_id_from_url <- function(plan_title, plan_id, call = caller_env()) {
+  url <- c(plan_title, plan_id)[is_url(c(plan_title, plan_id))]
+
+  if (length(url) == 0) {
+    return(plan_id)
+  }
+
+  check_exclusive_strings(plan_title, plan_id, call = call)
+
+  if (!is_planner_url(url)) {
+    cli_abort(
+      c(
+        "{.url {url}} isn't a Planner URL.",
+        "i" = "Use {.arg site_url} for a SharePoint site URL."
+      ),
+      call = call
+    )
+  }
+
+  sp_planner_url_parse(url, call = call)[["plan_id"]]
 }

@@ -28,12 +28,19 @@ list_sp_tasks(
 }
 \arguments{
 \item{task_title, task_id}{Planner task title and id. Exactly one of
-\code{task_title} and \code{task_id} must be supplied.}
+\code{task_title} and \code{task_id} must be supplied. \code{task_id} can also be a
+Planner task URL (e.g.
+\code{"https://planner.cloud.microsoft/ui/web/v1/plan/{plan id}/view/board/task/{task id}"}),
+which is also used for the plan ID if \code{plan}, \code{plan_title}, and \code{plan_id}
+aren't supplied.}
 
 \item{...}{Additional arguments passed to \code{\link[=get_sp_group]{get_sp_group()}}.}
 
 \item{plan_title, plan_id}{Planner title or ID. Exactly one of the two
-arguments must be supplied.}
+arguments must be supplied. Either can also be a Planner URL (e.g.
+\code{"https://planner.cloud.microsoft/ui/web/plan/{plan id}/view/board"}),
+which is used for the plan ID. A Planner URL doesn't include the site, so
+\code{site} or \code{site_url} is still required.}
 
 \item{plan}{A \code{ms_plan} object. If \code{plan} is supplied, \code{plan_title},
 \code{plan_id}, and any additional parameters passed to \code{...} are ignored.}

@@ -16,7 +16,11 @@ NULL
 #' @rdname sp_tasks
 #' @name list_sp_tasks
 #' @param task_title,task_id Planner task title and id. Exactly one of
-#'   `task_title` and `task_id` must be supplied.
+#'   `task_title` and `task_id` must be supplied. `task_id` can also be a
+#'   Planner task URL (e.g.
+#'   `"https://planner.cloud.microsoft/ui/web/v1/plan/{plan id}/view/board/task/{task id}"`),
+#'   which is also used for the plan ID if `plan`, `plan_title`, and `plan_id`
+#'   aren't supplied.
 #' @export
 get_sp_task <- function(
   task_title = NULL,
@@ -31,6 +35,28 @@ get_sp_task <- function(
   # this function's frame. `call` is passed to helpers (also inside lambdas,
   # where `caller_env()` would be the lambda).
   call <- current_env()
+
+  if (is_url(task_id)) {
+    if (!is_planner_url(task_id)) {
+      cli_abort("{.url {task_id}} isn't a Planner task URL.", call = call)
+    }
+
+    url_parts <- sp_planner_url_parse(task_id, call = call)
+
+    if (is.null(url_parts[["task_id"]])) {
+      cli_abort(
+        "Can't find a task id in the Planner URL {.url {task_id}}.",
+        call = call
+      )
+    }
+
+    task_id <- url_parts[["task_id"]]
+
+    if (is.null(plan) && is.null(plan_title) && is.null(plan_id)) {
+      plan_id <- url_parts[["plan_id"]]
+    }
+  }
+
   plan <- plan %||%
     get_sp_plan(plan_title = plan_title, plan_id = plan_id, ...)
 

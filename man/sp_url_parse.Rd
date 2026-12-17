@@ -63,13 +63,23 @@ https://[tenant].sharepoint.com/:[url type]:/[permissions]/sites/[site
 name]/[drive name (with possible "Shared" prefix)]/[folder path]/[folder
 name]/?[additional query parameters]
 
-SharePoint Planner URL:
+Planner URL (parsed into \code{plan_id}, \code{task_id}, \code{group_id}, and \code{tenant_id}
+with any parts that aren't in the URL set to \code{NULL}):
+
+https://planner.cloud.microsoft/ui/web/plan/[plan id]/view/board?tid=[tenant
+id]
+
+https://planner.cloud.microsoft/ui/web/v1/plan/[plan id]?tid=[tenant id]
+(share link)
+
+https://planner.cloud.microsoft/ui/web/v1/plan/[plan
+id]/view/board/task/[task id]?tid=[tenant id] (task)
+
+https://planner.cloud.microsoft/[organization domain name]/... (guest
+access)
 
 https://tasks.office.com/[tenant].onmicrosoft.com/en-US/Home/Planner/#/
-plantaskboard?groupId=[Group ID]&planId=[Plan ID] (former)
-
-https://planner.cloud.microsoft/webui/v1/plan/[Plan ID]?tid=[tenant]
-(current)
+plantaskboard?groupId=[group id]&planId=[plan id] (former)
 
 SharePoint Document Library (or Drive) URL:
 

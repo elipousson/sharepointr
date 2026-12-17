@@ -126,3 +126,57 @@ test_that("sp_url_parse errors if a URL has no site name", {
     sp_url_parse("https://contoso.sharepoint.us/sites/Team/Lists/Tasks")
   })
 })
+
+test_that("sp_url_parse() parses Planner URLs", {
+  plan_id <- "eCf2Z3GuE0K_03VJn9iRMoIAC45e"
+  tid <- "312cb126-c6ae-4fc2-800d-318e679ce6c7"
+
+  board <- sp_url_parse(paste0(
+    "https://planner.cloud.microsoft/ui/web/plan/",
+    plan_id,
+    "/view/board?tid=",
+    tid
+  ))
+  expect_identical(board$plan_id, plan_id)
+  expect_identical(board$tenant_id, tid)
+  expect_null(board$task_id)
+
+  task <- sp_url_parse(paste0(
+    "https://planner.cloud.microsoft/ui/web/v1/plan/",
+    plan_id,
+    "/view/board/task/jFyT1trEXEONkyrrnMX464IAEoC8?tid=",
+    tid
+  ))
+  expect_identical(task$plan_id, plan_id)
+  expect_identical(task$task_id, "jFyT1trEXEONkyrrnMX464IAEoC8")
+
+  share <- sp_url_parse(paste0(
+    "https://planner.cloud.microsoft/ui/web/v1/plan/",
+    "ceAz8XknCky6N0itzG9TdIIAEcRd?tid=",
+    tid
+  ))
+  expect_identical(share$plan_id, "ceAz8XknCky6N0itzG9TdIIAEcRd")
+
+  # Guest access URLs have the organization domain before the path
+  guest <- sp_url_parse(paste0(
+    "https://planner.cloud.microsoft/example.com/ui/web/plan/",
+    plan_id,
+    "/view/board"
+  ))
+  expect_identical(guest$plan_id, plan_id)
+  expect_null(guest$tenant_id)
+
+  # Former tasks.office.com URLs have the ids after the `#`
+  former <- sp_url_parse(paste0(
+    "https://tasks.office.com/example.onmicrosoft.com/en-US/Home/Planner/#/",
+    "plantaskboard?groupId=0f8e4a3c-1b2d-4e5f-8a9b-0c1d2e3f4a5b&planId=",
+    plan_id
+  ))
+  expect_identical(former$plan_id, plan_id)
+  expect_identical(former$group_id, "0f8e4a3c-1b2d-4e5f-8a9b-0c1d2e3f4a5b")
+
+  expect_error(
+    sp_url_parse("https://planner.cloud.microsoft/ui/web/hub"),
+    "Can't find a plan id"
+  )
+})

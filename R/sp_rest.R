@@ -111,7 +111,12 @@ sp_list_web_url <- function(sp_list, call = caller_env()) {
 #'
 #' @param ms_obj Any Microsoft365R object with a delegated `token`.
 #' @param web_url URL of the SharePoint web (site) the request is sent to.
-#' @param path Path relative to `{web_url}/_api/`.
+#' @param path Path relative to `{web_url}/_api/`. Use `query` for query
+#'   parameters: a query string in `path` is sent as is (not encoded).
+#' @param query Optional named list of query parameters, e.g.
+#'   `list("$filter" = "Title eq 'A'", "$top" = 10)`. Names are sent as is (so
+#'   `$` isn't encoded) and values are percent-encoded. `NULL` values are
+#'   dropped.
 #' @param body Optional named list sent as JSON.
 #' @param merge If `TRUE`, send a MERGE request (an update).
 #' @returns The parsed response body (or `NULL` for an empty response).
@@ -120,6 +125,7 @@ sp_web_rest_request <- function(
   ms_obj,
   web_url,
   path = NULL,
+  query = NULL,
   method = "GET",
   body = NULL,
   merge = FALSE,
@@ -136,6 +142,13 @@ sp_web_rest_request <- function(
       paste0("/", path)
     }
   )
+
+  query_string <- sp_rest_query_string(query, call = call)
+
+  if (!is.null(query_string)) {
+    sep <- if (grepl("?", url, fixed = TRUE)) "&" else "?"
+    url <- paste0(url, sep, query_string)
+  }
 
   req <- httr2::request(url) |>
     httr2::req_auth_bearer_token(token) |>
@@ -195,6 +208,7 @@ sp_web_rest_request <- function(
 sp_list_rest_request <- function(
   sp_list,
   path = NULL,
+  query = NULL,
   method = "GET",
   body = NULL,
   merge = FALSE,
@@ -211,6 +225,7 @@ sp_list_rest_request <- function(
       "')",
       if (!is.null(path)) paste0("/", path)
     ),
+    query = query,
     method = method,
     body = body,
     merge = merge,
@@ -249,10 +264,53 @@ update_sp_list_field_rest <- function(
 #' Format a string for use in a SharePoint REST API URL path
 #'
 #' Single quotes in OData string literals are escaped by doubling and the
-#' string is URL encoded (e.g. a space as `%20`).
+#' string is URL encoded (e.g. a space as `%20`). A `%` is always encoded, so
+#' a name such as `"Q1%20Report"` is kept as typed.
 #' @noRd
 sp_rest_string <- function(x) {
-  utils::URLencode(gsub("'", "''", x, fixed = TRUE), reserved = TRUE)
+  utils::URLencode(
+    gsub("'", "''", x, fixed = TRUE),
+    reserved = TRUE,
+    repeated = TRUE
+  )
+}
+
+#' Build an encoded query string for a SharePoint REST API request
+#'
+#' Values are encoded with [httr2::url_query_build()]. That also encodes the
+#' `$` in OData system query option names (e.g. `%24filter`), so the `$` is
+#' restored to match the SharePoint documentation. Logical values are written
+#' as `true` or `false` (OData literals).
+#'
+#' @param query A named list of length 1 values. `NULL` values are dropped.
+#' @returns A query string without the leading `?`, or `NULL` if `query` has
+#'   no values.
+#' @noRd
+sp_rest_query_string <- function(query, call = caller_env()) {
+  query <- purrr::compact(query)
+
+  if (length(query) == 0) {
+    return(NULL)
+  }
+
+  if (!is_named2(query)) {
+    cli_abort("{.arg query} must be a named list.", call = call)
+  }
+
+  is_invalid <- purrr::map_lgl(query, \(x) length(x) != 1 || is.na(x))
+
+  if (any(is_invalid)) {
+    cli_abort(
+      "Query parameter{?s} {.field {names(query)[is_invalid]}} must be a
+      single, non-missing value.",
+      call = call
+    )
+  }
+
+  query <- purrr::map_if(query, is.logical, \(x) tolower(as.character(x)))
+
+  # A literal "&" in a value is encoded, so "&%24" only starts a name
+  gsub("(^|&)%24", "\\1$", httr2::url_query_build(query))
 }
 
 #' Convert a columnValidation to SharePoint REST field properties

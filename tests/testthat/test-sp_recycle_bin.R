@@ -59,8 +59,8 @@ test_that("list_sp_recycle_bin() filters on the drive path", {
     sp_drive_site_url = function(...) {
       "https://example.sharepoint.com/sites/test"
     },
-    sp_web_rest_request = function(ms_obj, web_url, path, ...) {
-      requested <<- path
+    sp_web_rest_request = function(ms_obj, web_url, path, query, ...) {
+      requested <<- query
       list(value = bin_value)
     }
   )
@@ -68,18 +68,19 @@ test_that("list_sp_recycle_bin() filters on the drive path", {
   out <- list_sp_recycle_bin("sub", drive = mock_drive())
   expect_identical(nrow(out), 2L)
   expect_match(
-    utils::URLdecode(requested),
+    requested[["$filter"]],
     "startswith(DirName,'sites/test/Shared Documents/sub/')",
     fixed = TRUE
   )
   expect_match(
-    utils::URLdecode(requested),
+    requested[["$filter"]],
     "DirName eq 'sites/test/Shared Documents/sub'",
     fixed = TRUE
   )
+  expect_identical(requested[["$orderby"]], "DeletedDate desc")
 
   list_sp_recycle_bin(recurse = FALSE, drive = mock_drive())
-  expect_no_match(requested, "startswith")
+  expect_no_match(requested[["$filter"]], "startswith")
 })
 
 test_that("list_sp_recycle_bin() uses filter and n", {
@@ -88,18 +89,18 @@ test_that("list_sp_recycle_bin() uses filter and n", {
     sp_drive_site_url = function(...) {
       "https://example.sharepoint.com/sites/test"
     },
-    sp_web_rest_request = function(ms_obj, web_url, path, ...) {
-      requested <<- utils::URLdecode(path)
+    sp_web_rest_request = function(ms_obj, web_url, path, query, ...) {
+      requested <<- query
       list(value = bin_value)
     }
   )
 
   list_sp_recycle_bin(filter = "ItemType eq 1", n = 10, drive = mock_drive())
-  expect_match(requested, "$top=10&", fixed = TRUE)
-  expect_match(requested, "and (ItemType eq 1)", fixed = TRUE)
+  expect_equal(requested[["$top"]], 10)
+  expect_match(requested[["$filter"]], "and (ItemType eq 1)", fixed = TRUE)
 
   list_sp_recycle_bin(drive = mock_drive())
-  expect_match(requested, "$top=5000&", fixed = TRUE)
+  expect_equal(requested[["$top"]], 5000)
 
   expect_error(list_sp_recycle_bin(n = 0, drive = mock_drive()))
   expect_error(list_sp_recycle_bin(filter = 1, drive = mock_drive()))

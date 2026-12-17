@@ -41,6 +41,7 @@ local_mock_views <- function(views, env = parent.frame()) {
     sp_list_rest_request = function(
       sp_list,
       path = NULL,
+      query = NULL,
       method = "GET",
       body = NULL,
       merge = FALSE,
@@ -48,12 +49,13 @@ local_mock_views <- function(views, env = parent.frame()) {
     ) {
       requests[[length(requests) + 1]] <<- list(
         path = path,
+        query = query,
         method = method,
         body = body,
         merge = merge
       )
 
-      if (startsWith(path, "views?")) {
+      if (path == "views") {
         return(list(value = views))
       }
 
@@ -153,7 +155,11 @@ test_that("get_sp_list_view gets views by title, id, or the default view", {
   # Titles are URL encoded
   expect_identical(
     mock$requests[[2]][["path"]],
-    "views/getbytitle('Working%20View')?$expand=ViewFields"
+    "views/getbytitle('Working%20View')"
+  )
+  expect_identical(
+    mock$requests[[2]][["query"]],
+    list(`$expand` = "ViewFields")
   )
   expect_identical(
     get_sp_list_view(new_fake_ms_list(), view_id = "v2")[["Title"]],

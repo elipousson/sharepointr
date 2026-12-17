@@ -396,7 +396,8 @@ list_sp_list_views <- function(
 
   resp <- sp_list_rest_request(
     sp_list,
-    "views?$expand=ViewFields",
+    "views",
+    query = list(`$expand` = "ViewFields"),
     call = call
   )
 
@@ -519,7 +520,8 @@ get_sp_list_view <- function(
 
   view <- sp_list_rest_request(
     sp_list,
-    paste0(sp_view_path(view_title, view_id), "?$expand=ViewFields"),
+    sp_view_path(view_title, view_id),
+    query = list(`$expand` = "ViewFields"),
     call = call
   )
 

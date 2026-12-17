@@ -137,11 +137,11 @@ list_sp_recycle_bin <- function(
   body <- sp_web_rest_request(
     drive,
     web_url = sp_drive_site_url(drive),
-    path = paste0(
-      "web/RecycleBin?$top=",
-      top,
-      "&$orderby=DeletedDate%20desc&$filter=",
-      utils::URLencode(scope, reserved = TRUE)
+    path = "web/RecycleBin",
+    query = list(
+      `$top` = top,
+      `$orderby` = "DeletedDate desc",
+      `$filter` = scope
     ),
     call = call
   )
@@ -438,9 +438,12 @@ sp_find_recycle_bin_id <- function(
   body <- sp_web_rest_request(
     ms_obj,
     web_url = site_url,
-    path = paste0(
-      "web/RecycleBin?$select=Id&$top=1&$orderby=DeletedDate%20desc&$filter=",
-      utils::URLencode(filter, reserved = TRUE)
+    path = "web/RecycleBin",
+    query = list(
+      `$select` = "Id",
+      `$top` = 1,
+      `$orderby` = "DeletedDate desc",
+      `$filter` = filter
     ),
     call = call
   )

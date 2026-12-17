@@ -65,6 +65,7 @@
 
 ## Fixes
 
+* `list_sp_recycle_bin()`, `delete_sp_item(permanent = TRUE)`, and the list view functions now build SharePoint REST API query strings with a new internal helper that encodes every value. Before, a file, folder, or view name that contained text like `%20` was sent unencoded and didn't match. The internal `sp_web_rest_request()` and `sp_list_rest_request()` gain a `query` argument, so a query such as `$filter=Hidden eq false` no longer fails with "Malformed input to a URL function". (2026-12-16)
 * `compare_sp_list()` no longer plans to delete a hyperlink, picture, thumbnail, or term column that isn't in the definitions. The Graph API doesn't return the type of these columns, so `write_sp_list_yaml()` leaves them out of a definition, and `sync_sp_list(delete = TRUE)` deleted them (and their values) when it synced that definition. They're now returned with `action = "blocked"` and a note. Add the column to the definitions to compare it, or delete it with `delete_sp_list_column()`. (2026-12-16)
 
 * Fix `sp_dir_info(info = "all", recurse = TRUE)` failing with "Can't combine `..1$folder` <data.frame> and `..3$folder` <list>" when the listing included an empty folder. (2026-11-10)

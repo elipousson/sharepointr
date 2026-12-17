@@ -109,6 +109,8 @@
 #'   choice keeps existing values. Switching to a single choice may drop
 #'   values from items with more than one choice, so it is skipped unless
 #'   `allow_data_loss = TRUE`.
+#' - `hyperlinkOrPicture.isPicture`: switching between a hyperlink and a
+#'   picture column keeps existing values.
 #' - `validation`: the Graph API can't create or update column validation.
 #' - All view changes.
 #'
@@ -951,7 +953,7 @@ column_property_diffs <- function(proposed, current) {
       ) {
         diff[["kind"]] <- "unverified"
         diff[["note"]] <- "The current value can't be read."
-      } else if (rest_typed) {
+      } else if (rest_typed && !is_rest_column_update(type, prop)) {
         diff[["kind"]] <- "blocked"
         diff[["note"]] <- "Changing this column type isn't supported."
       }
@@ -1111,6 +1113,10 @@ classify_column_change <- function(diff) {
         note = "The Graph API doesn't return validation, so it is reapplied."
       )
     ))
+  }
+
+  if (property == "hyperlinkOrPicture.isPicture") {
+    return(utils::modifyList(change, list(method = "rest")))
   }
 
   if (property == "text.allowMultipleLines") {
@@ -1710,6 +1716,8 @@ apply_column_updates <- function(rows, column, sp_list, call = caller_env()) {
             graph_body[[type]][["displayAs"]] <- proposed
           }
         }
+      } else if (property == "hyperlinkOrPicture.isPicture") {
+        rest_fields[["DisplayFormat"]] <- if (isTRUE(proposed)) 1L else 0L
       } else if (property == "validation") {
         rest_fields <- c(rest_fields, sp_validation_as_rest_fields(proposed))
       }
@@ -1770,4 +1778,13 @@ diff_column_definition <- function(proposed, current) {
   }
 
   body
+}
+
+#' Can a property of a column type the Graph API doesn't return be changed?
+#'
+#' Only `hyperlinkOrPicture.isPicture` can be changed (with the SharePoint REST
+#' API). Other properties of these column types are blocked.
+#' @noRd
+is_rest_column_update <- function(type, prop) {
+  identical(type, "hyperlinkOrPicture") && identical(prop, "isPicture")
 }

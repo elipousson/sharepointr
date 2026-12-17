@@ -1114,9 +1114,11 @@ test_that("compare_sp_list uses column types from the SharePoint REST API", {
   expect_identical(rows$OldLink$action, "delete")
   expect_identical(rows$OldLink$current[[1]], "hyperlinkOrPicture")
 
-  # Changes to a column type property are blocked
+  # A hyperlink column can be changed to a picture column with the REST API
   expect_identical(rows$Link$property, "hyperlinkOrPicture.isPicture")
-  expect_identical(rows$Link$action, "blocked")
+  expect_identical(rows$Link$action, "update")
+  expect_identical(rows$Link$method, "rest")
+  expect_false(rows$Link$data_loss)
 
   # Term properties the REST API doesn't return are unverified
   expect_identical(rows$Tags$property, "term.showFullyQualifiedName")
@@ -1224,4 +1226,30 @@ test_that("compare_sp_list adds hyperlink, picture, and geolocation columns", {
     "The picture format is set with the SharePoint REST API."
   )
   expect_identical(rows$Link$note, NA_character_)
+})
+
+test_that("apply_column_updates() changes isPicture with the REST API", {
+  rest_fields <- list()
+  local_mocked_bindings(
+    update_sp_list_field_rest = function(sp_list, column_name, fields, call) {
+      rest_fields[[column_name]] <<- fields
+    }
+  )
+  sp_list <- new_fake_ms_list(
+    do_operation = function(...) stop("No Graph request is expected.")
+  )
+  rows <- data.frame(
+    id = c("id-photo", "id-link"),
+    property = "hyperlinkOrPicture.isPicture",
+    method = "rest"
+  )
+  rows$proposed <- list(TRUE, FALSE)
+
+  apply_column_updates(rows[1, ], create_picture_column("Photo"), sp_list)
+  apply_column_updates(rows[2, ], create_hyperlink_column("Link"), sp_list)
+
+  expect_identical(
+    rest_fields,
+    list(Photo = list(DisplayFormat = 1L), Link = list(DisplayFormat = 0L))
+  )
 })

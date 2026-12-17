@@ -199,6 +199,8 @@ characters, so it is skipped unless \code{allow_data_loss = TRUE}.
 choice keeps existing values. Switching to a single choice may drop
 values from items with more than one choice, so it is skipped unless
 \code{allow_data_loss = TRUE}.
+\item \code{hyperlinkOrPicture.isPicture}: switching between a hyperlink and a
+picture column keeps existing values.
 \item \code{validation}: the Graph API can't create or update column validation.
 \item All view changes.
 }

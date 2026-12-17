@@ -472,7 +472,7 @@ sp_list_prefer_columns <- function(sp_list) {
   resp <- tryCatch(
     sp_list$do_operation(
       "columns",
-      httr::add_headers(Prefer = "apiversion=2.1")
+      sp_prefer_header()
     ),
     error = function(cnd) NULL
   )

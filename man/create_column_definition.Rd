@@ -307,18 +307,21 @@ details:
 \item dateTimeColumn: \url{https://learn.microsoft.com/en-us/graph/api/resources/datetimecolumn?view=graph-rest-1.0}
 }
 
-Column types the Graph API can't create
+Hyperlink, picture, thumbnail, geolocation, and term columns
 
-As of October 2026, the Graph API returns an "Invalid request" error when
-creating a list column with the hyperlinkOrPicture, thumbnail, geolocation,
-or term column types. \code{\link[=create_hyperlink_column]{create_hyperlink_column()}},
-\code{\link[=create_picture_column]{create_picture_column()}}, \code{\link[=create_thumbnail_column]{create_thumbnail_column()}},
-\code{\link[=create_geolocation_column]{create_geolocation_column()}}, and \code{\link[=create_term_column]{create_term_column()}} still create
-valid definitions, but \code{\link[=create_sp_list_column]{create_sp_list_column()}} can't use them. The Graph
-API also doesn't return the column type for hyperlinkOrPicture, thumbnail,
-or term columns when reading list columns.
+The Graph API only creates hyperlinkOrPicture, thumbnail, geolocation, and
+term columns with an undocumented \code{Prefer: apiversion=2.1} request header,
+so \code{\link[=create_sp_list]{create_sp_list()}} and \code{\link[=create_sp_list_column]{create_sp_list_column()}} send that header for
+these column types. Microsoft could change or remove this header.
 
-Term columns also need a term set, which isn't supported.
+The Graph API ignores \code{isPicture} when it creates a column, so a picture
+column (from \code{\link[=create_picture_column]{create_picture_column()}}) is created as a hyperlink column and
+then changed to a picture column with the SharePoint REST API. This needs a
+delegated login: with app credentials, the column is left as a hyperlink
+column (with a warning).
+
+Term columns also need a term set, which isn't supported, so a new term
+column can't be used until a term set is selected in SharePoint.
 }
 \examples{
 create_text_column("TextColumn")

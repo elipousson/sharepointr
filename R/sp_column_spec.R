@@ -127,17 +127,42 @@ sp_person_display_as <- c(
   "workPhone"
 )
 
-#' Column types the Graph API doesn't support creating on a list
+#' The `Prefer` header value for the newer SharePoint list API
 #'
-#' Tested against the beta and v1.0 endpoints in October 2026: a POST to
-#' `lists/{id}/columns` with these column types fails with "Invalid request".
+#' The Graph API doesn't document this header. With it, the Graph API creates
+#' the column types in `sp_column_types_prefer_create`, returns the column
+#' types in `sp_column_types_graph_untyped`, and accepts hyperlink and
+#' geolocation item values. Tested with delegated and app-only tokens in
+#' December 2026. See
+#' <https://martin-machacek.com/blogPost/8ef90598-6c51-4378-b026-56b7971630e3>.
 #' @noRd
-sp_column_types_create_unsupported <- c(
+sp_prefer_apiversion <- "apiversion=2.1"
+
+#' Column types the Graph API only creates with the `Prefer` header
+#'
+#' Without `Prefer: apiversion=2.1`, a POST to `lists/{id}/columns` with these
+#' column types fails with "Invalid request" (tested in October 2026), and a
+#' term column in the `columns` of a new list fails with "Unable to determine
+#' type of provided column definition" (tested in December 2026).
+#' @noRd
+sp_column_types_prefer_create <- c(
   "geolocation",
   "hyperlinkOrPicture",
   "term",
   "thumbnail"
 )
+
+#' Get the `Prefer` header for a Graph API request
+#'
+#' @param prefer If `TRUE`, the header has `Prefer: apiversion=2.1`.
+#'   Otherwise, the header is empty so it can always be passed to
+#'   `do_operation()`.
+#' @noRd
+sp_prefer_header <- function(prefer = TRUE) {
+  httr::add_headers(
+    .headers = if (prefer) c(Prefer = sp_prefer_apiversion) else character()
+  )
+}
 
 #' Column types the Graph API doesn't return
 #'

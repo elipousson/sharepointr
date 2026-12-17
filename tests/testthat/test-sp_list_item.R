@@ -566,14 +566,24 @@ local_fake_item_list <- function(env = parent.frame()) {
   requests$deletes <- character(0)
   requests$n_get_list <- 0
   requests$n_metadata <- 0
+  requests$prefer <- character(0)
+  requests$col_metadata <- list(
+    list(name = "Title", text = list()),
+    list(name = "Choices", choice = list(displayAs = "checkBoxes"))
+  )
 
   sp_list <- new_fake_ms_list(properties = NULL)
   sp_list$do_operation <- function(
     op,
+    ...,
     body = NULL,
     encode = NULL,
     http_verb = "GET"
   ) {
+    if (http_verb != "DELETE") {
+      requests$prefer <- c(requests$prefer, fake_prefer_header(...))
+    }
+
     if (http_verb == "DELETE") {
       requests$deletes <- c(requests$deletes, op)
     } else if (http_verb == "PATCH") {
@@ -593,10 +603,7 @@ local_fake_item_list <- function(env = parent.frame()) {
     }),
     !!!mock_sp_fn(get_sp_list_metadata = function(...) {
       requests$n_metadata <- requests$n_metadata + 1
-      list(
-        list(name = "Title", text = list()),
-        list(name = "Choices", choice = list(displayAs = "checkBoxes"))
-      )
+      requests$col_metadata
     }),
     .env = env
   )
@@ -1250,6 +1257,7 @@ test_that("update_sp_list_item() sends one PATCH and gets column metadata once",
   sp_list_item$properties <- list(id = "3")
   sp_list_item$do_operation <- function(
     op = "",
+    ...,
     body = NULL,
     encode = NULL,
     http_verb = "GET"
@@ -1740,5 +1748,85 @@ test_that("update_sp_list_items() and create_sp_list_items() use `validate`", {
       validate = "maybe"
     ),
     "validate"
+  )
+})
+
+test_that("as_graph_item_fields() converts hyperlink and geolocation values", {
+  link <- list(Url = "https://example.com/", Description = NA)
+
+  fields <- as_graph_item_fields(list(
+    Title = "A",
+    Link = link,
+    Place = list(latitude = 39.2908, longitude = -76.6108),
+    OwnerLookupId = 12L,
+    `TeamLookupId` = c(1L, 2L)
+  ))
+
+  # A hyperlink value is sent as an object (not a Collection) and missing
+  # elements are dropped
+  expect_identical(fields[["Link"]], list(Url = "https://example.com/"))
+  expect_false(has_name(fields, "Link@odata.type"))
+  # The Graph API only accepts a geolocation value as well-known text
+  expect_identical(fields[["Place"]], "POINT (-76.6108 39.2908)")
+  # With the Prefer header, a single lookup ID is a string but multiple
+  # lookup IDs are still integers
+  expect_identical(fields[["OwnerLookupId"]], "12")
+  expect_identical(fields[["TeamLookupId"]], list(1L, 2L))
+  expect_true(sp_item_fields_need_prefer(fields))
+
+  # Lookup IDs aren't changed if the header isn't needed
+  plain <- as_graph_item_fields(list(Title = "A", OwnerLookupId = 12L))
+  expect_identical(plain[["OwnerLookupId"]], 12L)
+  expect_false(sp_item_fields_need_prefer(plain))
+
+  # Values read with list_sp_list_items() are single row data frames
+  read_back <- as_graph_item_fields(list(
+    Link = data.frame(Description = "Example", Url = "https://example.com/"),
+    Place = data.frame(latitude = 39.2908, longitude = -76.6108)
+  ))
+  expect_identical(
+    read_back[["Link"]],
+    list(Description = "Example", Url = "https://example.com/")
+  )
+  expect_identical(read_back[["Place"]], "POINT (-76.6108 39.2908)")
+
+  # Well-known text points (e.g. from coerce = "geometry") need the header
+  expect_true(sp_item_fields_need_prefer(list(Place = "POINT (1 2)")))
+  expect_false(sp_item_fields_need_prefer(list(Notes = "A point (1 2)")))
+})
+
+test_that("list item functions send the Prefer header only for hyperlink and geolocation values", {
+  requests <- local_fake_item_list()
+  records <- list(
+    list(Title = "A"),
+    list(Title = "B", Link = list(Url = "https://example.com/"))
+  )
+
+  for (batch in c(TRUE, FALSE)) {
+    requests$prefer <- character(0)
+    create_sp_list_items(
+      data = records,
+      sp_list = requests$sp_list,
+      unmatched_fields = "keep",
+      .batch = batch
+    )
+    expect_identical(requests$prefer, c(NA, "apiversion=2.1"))
+
+    requests$prefer <- character(0)
+    update_sp_list_items(
+      data = list(
+        list(id = "1", Title = "A"),
+        list(id = "2", Place = "POINT (-76.6 39.3)")
+      ),
+      sp_list = requests$sp_list,
+      unmatched_fields = "keep",
+      .batch = batch
+    )
+    expect_identical(requests$prefer, c(NA, "apiversion=2.1"))
+  }
+
+  expect_identical(
+    requests$creates[[length(requests$creates)]][["Link"]],
+    list(Url = "https://example.com/")
   )
 })

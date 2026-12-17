@@ -49,7 +49,7 @@
 #' - `"delete"`: the column or view isn't in the definitions.
 #' - `"blocked"`: the change can't be made. This includes changing the column
 #'   type (e.g. text to number), changing a lookup column's source list,
-#'   adding a column type the Graph API can't create, adding a list column
+#'   adding a list column
 #'   with a name longer than 32 characters (which SharePoint would cut),
 #'   changing the list template, removing the default view without
 #'   setting another default view, and deleting a column that isn't in the
@@ -633,15 +633,6 @@ column_add_row <- function(col, template = NULL) {
     ))
   }
 
-  if (type %in% sp_column_types_create_unsupported) {
-    return(new_change_row(
-      name = col[["name"]],
-      action = "blocked",
-      proposed = type,
-      note = "The Graph API can't create this column type."
-    ))
-  }
-
   if (is_column_name_too_long(col[["name"]], template)) {
     return(new_change_row(
       name = col[["name"]],
@@ -664,6 +655,8 @@ column_add_row <- function(col, template = NULL) {
     method = "graph",
     note = if (has_name(col, "validation")) {
       "Validation is applied with the SharePoint REST API."
+    } else if (is_picture_column(col)) {
+      "The picture format is set with the SharePoint REST API."
     } else {
       NA_character_
     }

@@ -14,6 +14,12 @@ local_batch_with_do_operation <- function(sp_list, env = parent.frame()) {
           # e.g. "/sites/{site-id}/lists/{list-id}/items/1" -> "items/1"
           args <- list(sub("^/sites/[^/]*/lists/[^/]*/", "", request[["url"]]))
 
+          prefer <- request[["headers"]][["Prefer"]]
+
+          if (!is.null(prefer)) {
+            args <- c(args, list(httr::add_headers(Prefer = prefer)))
+          }
+
           if (!is.null(request[["body"]])) {
             args[["body"]] <- request[["body"]]
           }
@@ -27,4 +33,14 @@ local_batch_with_do_operation <- function(sp_list, env = parent.frame()) {
     },
     .env = env
   )
+}
+
+# Get the `Prefer` header from the httr config objects passed to a fake
+# `do_operation()` method (`NA` if there isn't one)
+fake_prefer_header <- function(...) {
+  configs <- Filter(\(x) inherits(x, "request"), list(...))
+  prefer <- unlist(lapply(configs, \(x) x[["headers"]]["Prefer"]))
+  prefer <- prefer[!is.na(prefer)]
+
+  if (length(prefer) == 0) NA_character_ else prefer[[1]]
 }

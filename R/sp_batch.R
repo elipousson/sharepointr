@@ -251,10 +251,16 @@ sp_list_item_request <- function(
     return(list(method = method, url = url))
   }
 
+  headers <- list(`Content-Type` = "application/json")
+
+  if (sp_item_fields_need_prefer(fields)) {
+    headers[["Prefer"]] <- sp_prefer_apiversion
+  }
+
   list(
     method = method,
     url = url,
-    headers = list(`Content-Type` = "application/json"),
+    headers = headers,
     body = list(fields = fields)
   )
 }

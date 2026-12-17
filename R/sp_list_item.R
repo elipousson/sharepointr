@@ -604,6 +604,26 @@ get_sp_list_item <- function(
 #' - If `unmatched_fields = "error"` and any names in data do not match fields,
 #'   the function errors.
 #'
+#' @details Hyperlink, picture, and geolocation values
+#'
+#' - A hyperlink or picture value is a list with a `Url` and an optional
+#'   `Description` element, e.g. `list(Url = "https://example.com/",
+#'   Description = "Example")`. A URL alone (as text) isn't accepted. In a data
+#'   frame, use a list-column or a data frame column with `Url` and
+#'   `Description` columns (the format returned by [list_sp_list_items()]).
+#' - A geolocation value is a list with `latitude` and `longitude` elements
+#'   (the format returned by [list_sp_list_items()]) or well-known text for a
+#'   point with longitude first, e.g. `"POINT (-76.6108 39.2908)"`. With
+#'   `coerce = "geometry"`, an `sf` point column is converted to well-known
+#'   text. Coordinates must be longitude and latitude (e.g. EPSG:4326) so
+#'   transform the data first with [sf::st_transform()] if needed.
+#'
+#' The Graph API only accepts these values with an undocumented `Prefer:
+#' apiversion=2.1` request header, so the header is sent for any request that
+#' includes a hyperlink or geolocation value. Microsoft could change or remove
+#' this header. With the header, a single lookup or person ID is sent as text
+#' (which the Graph API requires).
+#'
 #' @aliases import_sp_list_items
 #' @param data Required. A data frame or a list of named lists (one record per
 #'   item) to import as items to the supplied or identified SharePoint list. If
@@ -635,7 +655,8 @@ get_sp_list_item <- function(
 #'     geometry columns is an error.
 #'   - `"asis"`: send values unchanged.
 #'   - `"geometry"`: do everything in `"basic"` and convert `sf` geometry
-#'     columns to well-known text (WKT) with [sf::st_as_text()].
+#'     columns to well-known text (WKT) with [sf::st_as_text()] for a text
+#'     column or (for points) a geolocation column.
 #'
 #'   Coercion changes types but doesn't check values. Use `validate` to check
 #'   values. See the section on single item functions for the cost of coercion
@@ -1754,6 +1775,7 @@ update_sp_list_item <- function(
     withCallingHandlers(
       sp_list$do_operation(
         paste0("items/", item_id),
+        sp_prefer_header(sp_item_fields_need_prefer(update_data)),
         body = list(fields = update_data),
         encode = "json",
         http_verb = "PATCH"
@@ -1777,6 +1799,8 @@ update_sp_list_item <- function(
     # The update method gets the item again after the update
     withCallingHandlers(
       sp_list_item$do_operation(
+        "",
+        sp_prefer_header(sp_item_fields_need_prefer(update_data)),
         body = list(fields = update_data),
         encode = "json",
         http_verb = "PATCH"
@@ -1898,7 +1922,7 @@ append_field_odata_types <- function(fields, multi_fields = NULL) {
     purrr::map_lgl(
       fields,
       \(x) {
-        !is.null(x) && !has_length(x, 1)
+        !is.null(x) && !has_length(x, 1) && !is_sp_hyperlink_value(x)
       }
     )
 
@@ -2047,7 +2071,93 @@ prep_sp_list_item_update_fields <- function(
 #' @noRd
 as_graph_item_fields <- function(fields, multi_fields = NULL) {
   fields <- purrr::map(fields, .sp_dttm_to_graph)
-  append_field_odata_types(fields, multi_fields = multi_fields)
+  fields <- purrr::map(fields, as_graph_location_value)
+  fields <- append_field_odata_types(fields, multi_fields = multi_fields)
+
+  if (!sp_item_fields_need_prefer(fields)) {
+    return(fields)
+  }
+
+  # With the `Prefer` header, the Graph API only accepts a single lookup ID as
+  # a string
+  is_lookup_id <- endsWith(names(fields), "LookupId") &
+    purrr::map_lgl(fields, \(x) is.atomic(x) && has_length(x, 1) && !is.na(x))
+
+  fields[is_lookup_id] <- purrr::map(fields[is_lookup_id], as.character)
+  fields
+}
+
+#' Convert hyperlink and geolocation values to the values sent to the Graph API
+#'
+#' - A hyperlink value is a list with a `Url` (and optional `Description`)
+#'   element. A single row data frame (as returned by [list_sp_list_items()])
+#'   is converted to a list and missing elements are dropped.
+#' - A geolocation value with `latitude` and `longitude` elements (the format
+#'   returned by the Graph API) is converted to well-known text, e.g.
+#'   `"POINT (-76.6108 39.2908)"`, which is the only format the Graph API
+#'   accepts.
+#' @returns `x` converted, or unchanged if it isn't a hyperlink or geolocation
+#'   value.
+#' @noRd
+as_graph_location_value <- function(x) {
+  if (
+    is.data.frame(x) && nrow(x) == 1 && any(has_name(x, c("Url", "latitude")))
+  ) {
+    x <- as.list(x)
+  }
+
+  if (is_sp_hyperlink_value(x)) {
+    x <- purrr::discard(x, \(value) is.null(value) || all(is.na(value)))
+    return(purrr::map(x, as.character))
+  }
+
+  if (
+    is.list(x) &&
+      !is.data.frame(x) &&
+      all(has_name(x, c("latitude", "longitude")))
+  ) {
+    if (is.null(x[["latitude"]]) || is.na(x[["latitude"]])) {
+      return(NULL)
+    }
+
+    return(paste0(
+      "POINT (",
+      format(as.numeric(x[["longitude"]]), digits = 15),
+      " ",
+      format(as.numeric(x[["latitude"]]), digits = 15),
+      ")"
+    ))
+  }
+
+  x
+}
+
+#' Is a value a hyperlink item value?
+#' @noRd
+is_sp_hyperlink_value <- function(x) {
+  is.list(x) &&
+    !is.data.frame(x) &&
+    has_name(x, "Url") &&
+    all(names(x) %in% c("Url", "Description"))
+}
+
+#' Is a value a well-known text point (a geolocation item value)?
+#' @noRd
+is_wkt_point <- function(x) {
+  is.character(x) &&
+    has_length(x, 1) &&
+    !is.na(x) &&
+    grepl("^\\s*POINT\\s*\\(", x, ignore.case = TRUE)
+}
+
+#' Do list item fields need the `Prefer: apiversion=2.1` header?
+#'
+#' The Graph API only accepts hyperlink and geolocation values with the
+#' header. The header isn't sent for other requests because it changes how
+#' other values are read (e.g. a single lookup ID must be a string).
+#' @noRd
+sp_item_fields_need_prefer <- function(fields) {
+  any(purrr::map_lgl(fields, \(x) is_sp_hyperlink_value(x) || is_wkt_point(x)))
 }
 
 #' Convert lookup ID values to integers
@@ -2088,6 +2198,7 @@ unwrap_list_fields <- function(fields) {
       is.list(x) &&
         !is.data.frame(x) &&
         !inherits(x, "sfc") &&
+        !is_sp_hyperlink_value(x) &&
         has_length(x, 1)
     }
   )
@@ -2667,6 +2778,7 @@ create_sp_list_item <- function(
 
   resp <- .sp_list$do_operation(
     "items",
+    sp_prefer_header(sp_item_fields_need_prefer(.fields)),
     body = list(
       fields = .fields
     ),

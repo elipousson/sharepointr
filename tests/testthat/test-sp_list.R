@@ -955,3 +955,120 @@ test_that("match_sp_list_name() matches internal then display names", {
   expect_error(match_sp_list_name("Same", nm, display), "matches the display")
   expect_error(match_sp_list_name("Nope", nm, display), "must be one of")
 })
+
+test_that("create_sp_list_column() sends the Prefer header for column types that need it", {
+  posts <- list()
+  sp_list <- new_fake_ms_list(
+    properties = list(id = "list-1", list = list(template = "genericList")),
+    do_operation = function(
+      op,
+      ...,
+      body = NULL,
+      encode = NULL,
+      http_verb = "GET"
+    ) {
+      posts[[length(posts) + 1]] <<- list(
+        name = body[["name"]],
+        prefer = fake_prefer_header(...)
+      )
+      list(name = body[["name"]])
+    }
+  )
+  rest_fields <- list()
+  local_mocked_bindings(
+    update_sp_list_field_rest = function(sp_list, column_name, fields, call) {
+      rest_fields[[column_name]] <<- fields
+    }
+  )
+
+  create_sp_list_column(
+    sp_list,
+    column_definition = create_text_column("Notes")
+  )
+  create_sp_list_column(
+    sp_list,
+    column_definition = create_hyperlink_column("Link")
+  )
+  create_sp_list_column(
+    sp_list,
+    column_definition = create_geolocation_column("Place")
+  )
+  create_sp_list_column(
+    sp_list,
+    column_definition = create_picture_column("Photo")
+  )
+
+  expect_identical(
+    purrr::map_chr(posts, "prefer"),
+    c(NA, "apiversion=2.1", "apiversion=2.1", "apiversion=2.1")
+  )
+
+  # Picture columns are changed from hyperlink columns with the REST API
+  expect_identical(rest_fields, list(Photo = list(DisplayFormat = 1L)))
+
+  # The column is kept (with a warning) if the REST API request fails
+  local_mocked_bindings(
+    update_sp_list_field_rest = function(...) cli::cli_abort("Unauthorized")
+  )
+  expect_warning(
+    create_sp_list_column(
+      sp_list,
+      column_definition = create_picture_column("Photo2")
+    ),
+    "created as a hyperlink column"
+  )
+  expect_identical(posts[[length(posts)]][["name"]], "Photo2")
+})
+
+test_that("create_sp_list() sends the Prefer header and adds term and picture columns", {
+  requests <- list()
+  site <- structure(new.env(), class = c("ms_site", "ms_object"))
+  site$do_operation <- function(
+    op,
+    ...,
+    body = NULL,
+    encode = NULL,
+    http_verb = "GET"
+  ) {
+    requests[[length(requests) + 1]] <<- list(
+      prefer = fake_prefer_header(...),
+      columns = purrr::map_chr(body[["columns"]], "name")
+    )
+    list(id = "list-1", webUrl = "https://example.com/list")
+  }
+  rest_fields <- list()
+  added_later <- character(0)
+
+  local_mocked_bindings(
+    check_ms_site = function(...) invisible(NULL),
+    get_sp_list = function(...) new_fake_ms_list(),
+    update_sp_list_column = function(...) invisible(NULL),
+    create_sp_list_column = function(sp_list, column_definition, ...) {
+      added_later <<- c(added_later, column_definition[["name"]])
+    },
+    update_sp_list_field_rest = function(sp_list, column_name, fields, call) {
+      rest_fields[[column_name]] <<- fields
+    }
+  )
+
+  suppressMessages(create_sp_list(
+    list_name = "Plain",
+    columns = list(create_text_column("Notes")),
+    site = site
+  ))
+  suppressMessages(create_sp_list(
+    list_name = "Media",
+    columns = list(
+      create_text_column("Notes"),
+      create_picture_column("Photo"),
+      create_term_column("Topic")
+    ),
+    site = site
+  ))
+
+  expect_identical(purrr::map_chr(requests, "prefer"), c(NA, "apiversion=2.1"))
+  # The Graph API can't create a term column with a new list
+  expect_identical(requests[[2]][["columns"]], c("Notes", "Photo"))
+  expect_identical(added_later, "Topic")
+  expect_identical(rest_fields, list(Photo = list(DisplayFormat = 1L)))
+})

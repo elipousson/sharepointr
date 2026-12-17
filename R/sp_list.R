@@ -645,7 +645,7 @@ create_sp_list <- function(
   check_ms_site(site, call = call)
 
   validations <- list()
-  calculated_columns <- list()
+  later_columns <- list()
   n_columns <- 0
   # A Title column definition is only applied to a library if supplied
   if (template != "genericList") {
@@ -670,15 +670,17 @@ create_sp_list <- function(
       columns <- columns[col_names != "Title"]
     }
 
-    # Calculated columns are added after the list is created
-    is_calculated <- purrr::map_lgl(
+    # Calculated columns (which can refer to other columns) and term columns
+    # (which the Graph API can't create with a new list, even with the
+    # `Prefer` header) are added after the list is created
+    is_added_later <- purrr::map_lgl(
       columns,
-      \(col) identical(column_type_key(col), "calculated")
+      \(col) column_type_key(col) %in% c("calculated", "term")
     )
-    calculated_columns <- columns[is_calculated]
-    columns <- columns[!is_calculated]
+    later_columns <- columns[is_added_later]
+    columns <- columns[!is_added_later]
 
-    # Display names of calculated columns are checked when they're added by
+    # Display names of these columns are checked when they're added by
     # create_sp_list_column()
     check_new_column_names(columns, template = template, call = call)
 
@@ -711,8 +713,15 @@ create_sp_list <- function(
     "Creating list {.str {list_name}} with {n_columns} column{?s}."
   )
 
+  column_types <- purrr::map_chr(
+    columns,
+    \(x) column_type_key(x) %||% NA_character_
+  )
+
+  # Term columns aren't sent here (see above)
   resp <- site$do_operation(
-    op = "lists",
+    "lists",
+    sp_prefer_header(any(column_types %in% sp_column_types_prefer_create)),
     body = body,
     encode = "json",
     http_verb = "POST"
@@ -738,6 +747,12 @@ create_sp_list <- function(
     )
   }
 
+  set_sp_list_picture_columns(
+    sp_list,
+    purrr::map_chr(purrr::keep(columns, is_picture_column), "name"),
+    call = call
+  )
+
   purrr::iwalk(
     validations,
     \(validation, column_name) {
@@ -762,7 +777,7 @@ create_sp_list <- function(
     )
   }
 
-  for (column in calculated_columns) {
+  for (column in later_columns) {
     create_sp_list_column(
       sp_list = sp_list,
       column_definition = column
@@ -1139,29 +1154,21 @@ create_sp_list_column <- function(
   column_definition <- as_column_body(column_definition)
   type <- column_type_key(column_definition)
 
-  resp <- try_fetch(
-    sp_list$do_operation(
-      op = "columns",
-      body = column_definition,
-      encode = "json",
-      http_verb = "POST"
-    ),
-    error = function(cnd) {
-      if (!type %in% sp_column_types_create_unsupported) {
-        cnd_signal(cnd)
-      }
-
-      cli_abort(
-        c(
-          "Can't create column {.field {column_definition[['name']]}}.",
-          "i" = "The Graph API doesn't support creating {.val {type}}
-          columns on a list."
-        ),
-        parent = cnd,
-        call = call
-      )
-    }
+  resp <- sp_list$do_operation(
+    "columns",
+    sp_prefer_header(type %in% sp_column_types_prefer_create),
+    body = column_definition,
+    encode = "json",
+    http_verb = "POST"
   )
+
+  if (is_picture_column(column_definition)) {
+    set_sp_list_picture_columns(
+      sp_list,
+      resp[["name"]] %||% column_definition[["name"]],
+      call = call
+    )
+  }
 
   if (!is.null(validation)) {
     update_sp_list_column_validation(
@@ -2320,3 +2327,48 @@ sp_list_sys_colnames <- c(
   "TriggerWindowStartToken",
   "TriggerWindowEndToken"
 )
+
+#' Is a column definition a picture column?
+#' @noRd
+is_picture_column <- function(column_definition) {
+  is_true(column_definition[["hyperlinkOrPicture"]][["isPicture"]])
+}
+
+#' Change hyperlink columns to picture columns
+#'
+#' The Graph API ignores `isPicture` when it creates a hyperlinkOrPicture
+#' column, so this sets the column display format with the SharePoint REST
+#' API (which needs a delegated login). The columns are left as hyperlink
+#' columns (with a warning) if the request fails.
+#' @param column_names Internal names of the columns to change.
+#' @noRd
+set_sp_list_picture_columns <- function(
+  sp_list,
+  column_names,
+  call = caller_env()
+) {
+  for (column_name in column_names) {
+    try_fetch(
+      update_sp_list_field_rest(
+        sp_list,
+        column_name = column_name,
+        fields = list(DisplayFormat = 1L),
+        call = call
+      ),
+      error = function(cnd) {
+        cli::cli_warn(
+          c(
+            "Column {.field {column_name}} was created as a hyperlink column
+            instead of a picture column.",
+            "i" = "The picture format is set with the SharePoint REST API,
+            which needs a delegated login."
+          ),
+          parent = cnd,
+          call = call
+        )
+      }
+    )
+  }
+
+  invisible(sp_list)
+}

@@ -12,7 +12,7 @@
       6          Link unverified                    type   <NA>     FALSE
       7       NewFlag        add                    <NA>  graph     FALSE
       8     Validated        add                    <NA>  graph     FALSE
-      9  NewThumbnail    blocked                    <NA>   <NA>     FALSE
+      9  NewThumbnail        add                    <NA>  graph     FALSE
       10    OldColumn     delete                    <NA>   <NA>     FALSE
                                                           note
       1                                                   <NA>
@@ -23,7 +23,7 @@
       6  The Graph API doesn't return the current column type.
       7                                                   <NA>
       8    Validation is applied with the SharePoint REST API.
-      9           The Graph API can't create this column type.
+      9                                                   <NA>
       10                                                  <NA>
 
 # compare_sp_list errors for data frame metadata

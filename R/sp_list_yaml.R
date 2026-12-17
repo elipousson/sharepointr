@@ -820,6 +820,12 @@ as_column_body <- function(col) {
     col[[type]] <- set_names(list(), character(0))
   }
 
+  # The Graph API can't create a term column without a display name (tested
+  # in December 2026)
+  if (identical(type, "term") && is.null(col[["displayName"]])) {
+    col[["displayName"]] <- col[["name"]]
+  }
+
   col
 }
 

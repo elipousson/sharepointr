@@ -141,7 +141,7 @@ Each change has one of these actions:
 \item \code{"delete"}: the column or view isn't in the definitions.
 \item \code{"blocked"}: the change can't be made. This includes changing the column
 type (e.g. text to number), changing a lookup column's source list,
-adding a column type the Graph API can't create, adding a list column
+adding a list column
 with a name longer than 32 characters (which SharePoint would cut),
 changing the list template, removing the default view without
 setting another default view, and deleting a column that isn't in the

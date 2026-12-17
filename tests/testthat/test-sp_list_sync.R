@@ -1205,3 +1205,23 @@ test_that("compare_sp_list compares term settings read with the Graph API", {
   expect_identical(changes[["property"]], "term.showFullyQualifiedName")
   expect_identical(changes[["action"]], "blocked")
 })
+
+test_that("compare_sp_list adds hyperlink, picture, and geolocation columns", {
+  changes <- compare_sp_list(
+    list(
+      create_hyperlink_column("Link"),
+      create_picture_column("Photo"),
+      create_geolocation_column("Place")
+    ),
+    sp_list = list(list(name = "Title", text = list())),
+    rest_types = FALSE
+  )
+  rows <- split(changes, changes$name)
+
+  expect_identical(unname(unlist(lapply(rows, `[[`, "action"))), rep("add", 3))
+  expect_identical(
+    rows$Photo$note,
+    "The picture format is set with the SharePoint REST API."
+  )
+  expect_identical(rows$Link$note, NA_character_)
+})

@@ -141,7 +141,8 @@ can't be converted are left unchanged with a warning. Data with \code{sf}
 geometry columns is an error.
 \item \code{"asis"}: send values unchanged.
 \item \code{"geometry"}: do everything in \code{"basic"} and convert \code{sf} geometry
-columns to well-known text (WKT) with \code{\link[sf:st_as_text]{sf::st_as_text()}}.
+columns to well-known text (WKT) with \code{\link[sf:st_as_text]{sf::st_as_text()}} for a text
+column or (for points) a geolocation column.
 }
 
 Coercion changes types but doesn't check values. Use \code{validate} to check
@@ -241,6 +242,25 @@ columns are dropped before adding items to the list.
 \item If \code{unmatched_fields = "error"} and any names in data do not match fields,
 the function errors.
 }
+
+Hyperlink, picture, and geolocation values
+\itemize{
+\item A hyperlink or picture value is a list with a \code{Url} and an optional
+\code{Description} element, e.g. \code{list(Url = "https://example.com/", Description = "Example")}. A URL alone (as text) isn't accepted. In a data
+frame, use a list-column or a data frame column with \code{Url} and
+\code{Description} columns (the format returned by \code{\link[=list_sp_list_items]{list_sp_list_items()}}).
+\item A geolocation value is a list with \code{latitude} and \code{longitude} elements
+(the format returned by \code{\link[=list_sp_list_items]{list_sp_list_items()}}) or well-known text for a
+point with longitude first, e.g. \code{"POINT (-76.6108 39.2908)"}. With
+\code{coerce = "geometry"}, an \code{sf} point column is converted to well-known
+text. Coordinates must be longitude and latitude (e.g. EPSG:4326) so
+transform the data first with \code{\link[sf:st_transform]{sf::st_transform()}} if needed.
+}
+
+The Graph API only accepts these values with an undocumented \code{Prefer: apiversion=2.1} request header, so the header is sent for any request that
+includes a hyperlink or geolocation value. Microsoft could change or remove
+this header. With the header, a single lookup or person ID is sent as text
+(which the Graph API requires).
 }
 \section{Single item functions}{
 

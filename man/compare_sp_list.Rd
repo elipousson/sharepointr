@@ -51,14 +51,14 @@ compared).}
 \item{folders}{If \code{TRUE} (default), compare folders if the definition has a
 \code{folders} element. If \code{FALSE}, folders are skipped.}
 
-\item{rest_types}{If \code{TRUE} (default), get the column type of hyperlink,
-picture, thumbnail, and term columns with the SharePoint REST API, since
-the Graph API doesn't return it. The request is only made if a declared
-column or a column that may be deleted has no type, and it requires a
-delegated (user) login. If the request fails (e.g. with app credentials),
-a warning is given once for each site and these columns are unverified
-(if declared) or blocked (if not). Ignored if \code{sp_list} is a list of
-column metadata.}
+\item{rest_types}{If \code{TRUE} (default), use the SharePoint REST API to get
+the column type of hyperlink, picture, thumbnail, and term columns if the
+Graph API request with the \code{Prefer: apiversion=2.1} header doesn't return
+it. The requests are only made if a declared column or a column that may
+be deleted has no type. The SharePoint REST API requires a delegated
+(user) login. If it fails (e.g. with app credentials), a warning is given
+once for each site and these columns are unverified (if declared) or
+blocked (if not). Ignored if \code{sp_list} is a list of column metadata.}
 
 \item{dry_run}{If \code{TRUE} (default), print the planned changes without
 changing the list.}
@@ -117,13 +117,14 @@ library (e.g. \code{FileLeafRef} or \verb{_ExtendedDescription}) are also exclud
 unless they're included in the definitions. Columns in the list that aren't in
 the definitions are returned with \code{action = "delete"}.
 
-The Graph API doesn't return the column type for hyperlink, picture,
-thumbnail, and term columns. If the list has one of these columns, the
-column types are read with one SharePoint REST API request (see
-\code{rest_types}). These columns are compared like other columns, but changes
-to their column type properties (e.g. \code{hyperlinkOrPicture.isPicture}) are
-blocked, and \code{term.showFullyQualifiedName} can't be read so it is
-unverified.
+The Graph API only returns the column type for hyperlink, picture,
+thumbnail, and term columns for a request with the undocumented \code{Prefer: apiversion=2.1} header. If the list has one of these columns, the column
+types are read with one more Graph request with the header, or, if that
+doesn't return them, one SharePoint REST API request (see \code{rest_types}).
+These columns are compared like other columns, but changes to their column
+type properties (e.g. \code{hyperlinkOrPicture.isPicture}) are blocked. If the
+type was read with the SharePoint REST API, \code{term.showFullyQualifiedName}
+can't be read so it is unverified.
 
 A column without a type that isn't in the definitions is returned with
 \code{action = "blocked"} instead of \code{"delete"}, so \code{\link[=sync_sp_list]{sync_sp_list()}} never
@@ -147,10 +148,9 @@ setting another default view, and deleting a column that isn't in the
 definitions when the Graph API doesn't return its column type (see
 below).
 \item \code{"unverified"}: the current value can't be read with the Graph API. This
-includes \code{validation} (which \code{\link[=sync_sp_list]{sync_sp_list()}} applies every time),
-\code{term.showFullyQualifiedName}, and the type of hyperlink, picture,
-thumbnail, and term columns if it can't be read with the SharePoint REST
-API.
+includes \code{validation} (which \code{\link[=sync_sp_list]{sync_sp_list()}} applies every time) and the
+type of hyperlink, picture, thumbnail, and term columns if it can't be
+read (see below).
 }
 
 A column's internal name can't be changed. A renamed column is returned as

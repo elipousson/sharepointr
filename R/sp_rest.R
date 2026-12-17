@@ -15,7 +15,8 @@ sp_field_type_kind <- c(
   MultiChoice = 15L
 )
 
-# Cache of SharePoint-scoped access tokens keyed by host
+# Cache of SharePoint-scoped access tokens keyed by host and login (see
+# `sp_rest_token()`)
 sp_rest_tokens <- new.env(parent = emptyenv())
 
 #' Get a SharePoint-scoped access token for a `ms_list`
@@ -24,14 +25,14 @@ sp_rest_tokens <- new.env(parent = emptyenv())
 #' `sp_list` for an access token scoped to the SharePoint host. This requires a
 #' delegated (user) login. Service principal logins can't use this approach
 #' and SharePoint app-only REST access requires certificate authentication.
+#'
+#' Access tokens are cached by host and by a hash of the refresh token, so a
+#' token is only reused for the same login. A login without a refresh token
+#' (e.g. app credentials) is an error even if another login has a cached
+#' token for the host. A refresh token can change when the Graph token is
+#' refreshed, which only means one more token request.
 #' @noRd
 sp_rest_token <- function(sp_list, host, call = caller_env()) {
-  cached <- sp_rest_tokens[[host]]
-
-  if (!is.null(cached) && cached[["expires_at"]] > Sys.time() + 60) {
-    return(cached[["access_token"]])
-  }
-
   token <- sp_list[["token"]]
   refresh_token <- token[["credentials"]][["refresh_token"]]
 
@@ -47,6 +48,13 @@ sp_rest_token <- function(sp_list, host, call = caller_env()) {
       ),
       call = call
     )
+  }
+
+  key <- paste0(host, "|", hash(refresh_token))
+  cached <- sp_rest_tokens[[key]]
+
+  if (!is.null(cached) && cached[["expires_at"]] > Sys.time() + 60) {
+    return(cached[["access_token"]])
   }
 
   aad_host <- token[["aad_host"]] %||% "https://login.microsoftonline.com/"
@@ -75,7 +83,7 @@ sp_rest_token <- function(sp_list, host, call = caller_env()) {
     )
   }
 
-  sp_rest_tokens[[host]] <- list(
+  sp_rest_tokens[[key]] <- list(
     access_token = body[["access_token"]],
     expires_at = Sys.time() + as.numeric(body[["expires_in"]] %||% 3600)
   )
@@ -357,22 +365,29 @@ sp_rest_column_type_warned <- new.env(parent = emptyenv())
 #' Fill in column types the Graph API doesn't return
 #'
 #' The Graph API returns hyperlink, picture, thumbnail, and term columns
-#' without a column type key. This gets the field types of the list with one
-#' SharePoint REST API request and adds the column type key (e.g.
-#' `hyperlinkOrPicture`) to those columns. Columns with a SharePoint type that
-#' has no Graph column type (e.g. the calendar columns of an Events list) stay
-#' untyped and get a `sp_field_type` element with the SharePoint type (e.g.
-#' `"AllDayEvent"`). `sp_field_type` isn't a column definition property, so
-#' it's dropped by `clean_live_column()`.
+#' without a column type key, unless the request has the undocumented
+#' `Prefer: apiversion=2.1` header. This fills in the missing column type keys
+#' (e.g. `hyperlinkOrPicture`) in two steps:
 #'
-#' The request is only made if a column in `names` (or any column, if `names`
-#' is `NULL`) has no column type. If the request fails (e.g. with app
-#' credentials, which can't get a SharePoint REST API token), `meta` is
-#' returned unchanged with a warning the first time for each site.
+#' 1. One Graph request for the list columns with the header. This works with
+#'    delegated and app logins (tested in December 2026). If it fails, it's
+#'    skipped without a warning.
+#' 2. If any column still has no type and `rest_types = TRUE`, one SharePoint
+#'    REST API request for the list fields. This requires a delegated login
+#'    and warns (once for each site) if it fails. Columns typed this way get
+#'    `sp_type_source = "rest"`, since the REST API doesn't return every
+#'    property (see `sp_rest_unreadable_props`). Columns with a SharePoint
+#'    type that has no Graph column type (e.g. the calendar columns of an
+#'    Events list) get `sp_field_type` with the SharePoint type (e.g.
+#'    `"AllDayEvent"`).
+#'
+#' `sp_type_source` and `sp_field_type` aren't column definition properties,
+#' so they're dropped by `clean_live_column()`. The requests are only made if
+#' a column in `names` (or any column, if `names` is `NULL`) has no type.
 #'
 #' @param meta Column metadata from `.get_sp_list_metadata(as_data_frame =
 #'   FALSE)`.
-#' @param rest_types If `FALSE`, return `meta` unchanged.
+#' @param rest_types If `FALSE`, skip the SharePoint REST API request.
 #' @param names Optional names of the columns that need a type.
 #' @noRd
 fill_sp_list_column_types <- function(
@@ -382,26 +397,55 @@ fill_sp_list_column_types <- function(
   names = NULL,
   call = caller_env()
 ) {
-  col_names <- purrr::map_chr(meta, \(col) col[["name"]] %||% NA_character_)
-  untyped <- purrr::map_lgl(meta, \(col) is.null(column_type_key(col)))
-  needed <- untyped & (is.null(names) | col_names %in% names)
+  needs_type <- function(meta) {
+    col_names <- purrr::map_chr(meta, \(col) col[["name"]] %||% NA_character_)
+    untyped <- purrr::map_lgl(meta, \(col) is.null(column_type_key(col)))
+    untyped & (is.null(names) | col_names %in% names)
+  }
 
-  if (!rest_types || !any(needed) || !inherits(sp_list, "ms_list")) {
+  if (!any(needs_type(meta)) || !inherits(sp_list, "ms_list")) {
     return(meta)
   }
 
+  graph_cols <- sp_list_prefer_columns(sp_list)
+  meta <- purrr::map(
+    meta,
+    \(col) {
+      if (!is.null(column_type_key(col))) {
+        return(col)
+      }
+
+      graph_col <- graph_cols[[col[["name"]]]]
+      type <- column_type_key(graph_col)
+
+      if (is.null(type)) {
+        return(col)
+      }
+
+      col[[type]] <- graph_col[[type]]
+      col
+    }
+  )
+
+  needed <- needs_type(meta)
+
+  if (!rest_types || !any(needed)) {
+    return(meta)
+  }
+
+  col_names <- purrr::map_chr(meta, \(col) col[["name"]] %||% NA_character_)
   fields <- try_sp_list_rest_fields(sp_list, col_names[needed], call = call)
 
   if (is.null(fields)) {
     return(meta)
   }
 
-  meta[untyped] <- purrr::map(
-    meta[untyped],
+  purrr::map(
+    meta,
     \(col) {
       field <- fields[[col[["name"]]]]
 
-      if (is.null(field)) {
+      if (!is.null(column_type_key(col)) || is.null(field)) {
         return(col)
       }
 
@@ -412,11 +456,37 @@ fill_sp_list_column_types <- function(
         return(col)
       }
 
-      c(col, facet)
+      c(col, facet, list(sp_type_source = "rest"))
     }
   )
+}
 
-  meta
+#' Get the columns of a list with the `Prefer: apiversion=2.1` header
+#'
+#' With this undocumented header, the Graph API returns the column type for
+#' hyperlink, picture, thumbnail, and term columns.
+#' @returns A list of columns named by internal name, or `NULL` if the request
+#'   fails.
+#' @noRd
+sp_list_prefer_columns <- function(sp_list) {
+  resp <- tryCatch(
+    sp_list$do_operation(
+      "columns",
+      httr::add_headers(Prefer = "apiversion=2.1")
+    ),
+    error = function(cnd) NULL
+  )
+
+  cols <- resp[["value"]]
+
+  if (!is.list(cols) || length(cols) == 0) {
+    return(NULL)
+  }
+
+  set_names(
+    cols,
+    purrr::map_chr(cols, \(col) col[["name"]] %||% NA_character_)
+  )
 }
 
 #' Get the fields of a list with the SharePoint REST API
@@ -449,10 +519,9 @@ try_sp_list_rest_fields <- function(sp_list, col_names, call = caller_env()) {
           c(
             "Can't get the column type of {length(col_names)} column{?s}
             with the SharePoint REST API: {.field {col_names}}.",
-            "i" = "The Graph API doesn't return the type of hyperlink,
-            picture, thumbnail, and term columns. Columns without a type are
-            left out of list definitions and never deleted by
-            {.fn sync_sp_list}.",
+            "i" = "The Graph API didn't return these column types. Columns
+            without a type are left out of list definitions and never deleted
+            by {.fn sync_sp_list}.",
             "i" = "Use {.code rest_types = FALSE} to skip the SharePoint REST
             API. This warning is shown once per site in each R session."
           ),
@@ -496,8 +565,9 @@ sp_rest_field_type_facet <- function(field) {
 
 #' Column type properties the SharePoint REST API can't read
 #'
-#' A definition value for these properties can't be compared with the list
-#' and is kept from an existing YAML file.
+#' For a column typed with the SharePoint REST API, a definition value for
+#' these properties can't be compared with the list and is kept from an
+#' existing YAML file.
 #' @noRd
 sp_rest_unreadable_props <- list(
   term = "showFullyQualifiedName"

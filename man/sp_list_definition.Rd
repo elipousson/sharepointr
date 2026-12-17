@@ -76,12 +76,14 @@ Defaults to \code{FALSE}. Folders are listed recursively, which takes one
 request for each folder. Only the deepest folders of each path are
 included.}
 
-\item{rest_types}{If \code{TRUE} (default), get the column type of hyperlink,
-picture, thumbnail, and term columns with the SharePoint REST API, since
-the Graph API doesn't return it. The request is only made if the list has
-a column without a type, and it requires a delegated (user) login. If the
-request fails (e.g. with app credentials), these columns are left out with
-a warning. If \code{FALSE}, columns without a type are always left out.
+\item{rest_types}{If \code{TRUE} (default), use the SharePoint REST API to get
+the column type of hyperlink, picture, thumbnail, and term columns if the
+Graph API doesn't return it. The Graph API only returns these types for a
+request with the undocumented \code{Prefer: apiversion=2.1} header, which is
+tried first. The SharePoint REST API is a fallback in case the header
+stops working: it requires a delegated (user) login, and if it fails
+(e.g. with app credentials), these columns are left out with a warning.
+Both requests are only made if the list has a column without a type.
 Columns with a SharePoint type that has no Graph column type (e.g. the
 calendar columns of an Events list) are always left out.}
 

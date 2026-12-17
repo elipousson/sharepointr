@@ -24,13 +24,15 @@
 #' unless they're included in the definitions. Columns in the list that aren't in
 #' the definitions are returned with `action = "delete"`.
 #'
-#' The Graph API doesn't return the column type for hyperlink, picture,
-#' thumbnail, and term columns. If the list has one of these columns, the
-#' column types are read with one SharePoint REST API request (see
-#' `rest_types`). These columns are compared like other columns, but changes
-#' to their column type properties (e.g. `hyperlinkOrPicture.isPicture`) are
-#' blocked, and `term.showFullyQualifiedName` can't be read so it is
-#' unverified.
+#' The Graph API only returns the column type for hyperlink, picture,
+#' thumbnail, and term columns for a request with the undocumented `Prefer:
+#' apiversion=2.1` header. If the list has one of these columns, the column
+#' types are read with one more Graph request with the header, or, if that
+#' doesn't return them, one SharePoint REST API request (see `rest_types`).
+#' These columns are compared like other columns, but changes to their column
+#' type properties (e.g. `hyperlinkOrPicture.isPicture`) are blocked. If the
+#' type was read with the SharePoint REST API, `term.showFullyQualifiedName`
+#' can't be read so it is unverified.
 #'
 #' A column without a type that isn't in the definitions is returned with
 #' `action = "blocked"` instead of `"delete"`, so [sync_sp_list()] never
@@ -54,10 +56,9 @@
 #'   definitions when the Graph API doesn't return its column type (see
 #'   below).
 #' - `"unverified"`: the current value can't be read with the Graph API. This
-#'   includes `validation` (which [sync_sp_list()] applies every time),
-#'   `term.showFullyQualifiedName`, and the type of hyperlink, picture,
-#'   thumbnail, and term columns if it can't be read with the SharePoint REST
-#'   API.
+#'   includes `validation` (which [sync_sp_list()] applies every time) and the
+#'   type of hyperlink, picture, thumbnail, and term columns if it can't be
+#'   read (see below).
 #'
 #' A column's internal name can't be changed. A renamed column is returned as
 #' a column to add and a column to delete.
@@ -133,14 +134,14 @@
 #'   `views` element. If `FALSE`, views are skipped.
 #' @param folders If `TRUE` (default), compare folders if the definition has a
 #'   `folders` element. If `FALSE`, folders are skipped.
-#' @param rest_types If `TRUE` (default), get the column type of hyperlink,
-#'   picture, thumbnail, and term columns with the SharePoint REST API, since
-#'   the Graph API doesn't return it. The request is only made if a declared
-#'   column or a column that may be deleted has no type, and it requires a
-#'   delegated (user) login. If the request fails (e.g. with app credentials),
-#'   a warning is given once for each site and these columns are unverified
-#'   (if declared) or blocked (if not). Ignored if `sp_list` is a list of
-#'   column metadata.
+#' @param rest_types If `TRUE` (default), use the SharePoint REST API to get
+#'   the column type of hyperlink, picture, thumbnail, and term columns if the
+#'   Graph API request with the `Prefer: apiversion=2.1` header doesn't return
+#'   it. The requests are only made if a declared column or a column that may
+#'   be deleted has no type. The SharePoint REST API requires a delegated
+#'   (user) login. If it fails (e.g. with app credentials), a warning is given
+#'   once for each site and these columns are unverified (if declared) or
+#'   blocked (if not). Ignored if `sp_list` is a list of column metadata.
 #' @returns [compare_sp_list()] returns a data frame with one row per added or
 #'   deleted column or view and one row per changed property, with columns:
 #'
@@ -926,8 +927,9 @@ column_property_diffs <- function(proposed, current) {
 
   current_props <- current[[type]]
 
-  # The type of these columns comes from the SharePoint REST API, which
-  # doesn't return every property, and sharepointr doesn't change them
+  # sharepointr doesn't change the type properties of these columns, and the
+  # SharePoint REST API (used if the Graph API doesn't return the type) doesn't
+  # return every property
   rest_typed <- type %in% sp_column_types_graph_untyped
 
   for (prop in names(proposed[[type]])) {
@@ -949,7 +951,11 @@ column_property_diffs <- function(proposed, current) {
         kind = "update"
       )
 
-      if (rest_typed && prop %in% sp_rest_unreadable_props[[type]]) {
+      if (
+        rest_typed &&
+          prop %in% sp_rest_unreadable_props[[type]] &&
+          is.null(current_props[[prop]])
+      ) {
         diff[["kind"]] <- "unverified"
         diff[["note"]] <- "The current value can't be read."
       } else if (rest_typed) {

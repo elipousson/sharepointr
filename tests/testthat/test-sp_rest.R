@@ -194,3 +194,102 @@ test_that("fill_sp_list_column_types() warns once per site if REST fails", {
     "rest_types = FALSE"
   )
 })
+
+test_that("fill_sp_list_column_types() reads types from Graph with the header", {
+  rest_requests <- 0
+  local_mocked_bindings(
+    sp_list_rest_request = function(...) {
+      rest_requests <<- rest_requests + 1
+      rest_fields
+    }
+  )
+
+  graph_args <- NULL
+  graph_cols <- list(
+    value = list(
+      list(name = "Notes", text = list()),
+      list(name = "Link", hyperlinkOrPicture = list(isPicture = FALSE)),
+      list(name = "SiteLogo", thumbnail = list())
+    )
+  )
+  sp_list <- new_fake_ms_list(
+    "fill-types-graph",
+    do_operation = function(op, ...) {
+      graph_args <<- list(op = op, ...)
+      graph_cols
+    }
+  )
+
+  meta <- fill_sp_list_column_types(untyped_meta[1:3], sp_list)
+
+  # The Graph request sends the Prefer header
+  expect_identical(graph_args$op, "columns")
+  expect_identical(
+    graph_args[[2]]$headers[["Prefer"]],
+    "apiversion=2.1"
+  )
+  expect_identical(meta[[2]]$hyperlinkOrPicture, list(isPicture = FALSE))
+  expect_null(meta[[2]]$sp_type_source)
+  expect_true(has_name(meta[[3]], "thumbnail"))
+  expect_identical(rest_requests, 0)
+
+  # The REST API is used for columns Graph doesn't type
+  meta <- fill_sp_list_column_types(untyped_meta, sp_list)
+  expect_identical(rest_requests, 1)
+  expect_identical(meta[[4]]$sp_field_type, "AllDayEvent")
+
+  # ...unless rest_types = FALSE
+  fill_sp_list_column_types(untyped_meta, sp_list, rest_types = FALSE)
+  expect_identical(rest_requests, 1)
+
+  # A failed Graph request falls back to the REST API without a warning
+  sp_list$do_operation <- function(...) cli::cli_abort("Bad request.")
+  expect_no_warning(meta <- fill_sp_list_column_types(untyped_meta, sp_list))
+  expect_identical(rest_requests, 2)
+  expect_identical(meta[[2]]$sp_type_source, "rest")
+})
+
+test_that("sp_rest_token() caches tokens by login", {
+  withr::defer(rm(list = ls(sp_rest_tokens), envir = sp_rest_tokens))
+  rm(list = ls(sp_rest_tokens), envir = sp_rest_tokens)
+
+  n_requests <- 0
+  local_mocked_bindings(
+    req_perform = function(req, ...) {
+      n_requests <<- n_requests + 1
+      httr2::response(
+        status_code = 200,
+        headers = list(`Content-Type` = "application/json"),
+        body = charToRaw(sprintf(
+          "{\"access_token\": \"access-%s\", \"expires_in\": 3600}",
+          n_requests
+        ))
+      )
+    },
+    .package = "httr2"
+  )
+
+  login <- function(refresh_token) {
+    list(
+      token = list(
+        version = 2L,
+        tenant = "tenant",
+        client = list(client_id = "app"),
+        credentials = list(refresh_token = refresh_token)
+      )
+    )
+  }
+  host <- "https://example.sharepoint.com"
+
+  expect_identical(sp_rest_token(login("user-a"), host), "access-1")
+  expect_identical(sp_rest_token(login("user-a"), host), "access-1")
+  expect_identical(sp_rest_token(login("user-b"), host), "access-2")
+  expect_identical(n_requests, 2)
+
+  # A login without a refresh token (e.g. app credentials) doesn't reuse a
+  # cached token
+  expect_error(
+    sp_rest_token(login(NULL), host),
+    "delegated"
+  )
+})

@@ -1162,3 +1162,46 @@ test_that("compare_sp_list blocks columns without a type if REST fails", {
   )
   expect_identical(changes[["action"]][changes[["name"]] == "Link"], "blocked")
 })
+
+test_that("compare_sp_list compares term settings read with the Graph API", {
+  sp_list <- new_fake_ms_list(
+    "compare-graph-types",
+    "Sites",
+    do_operation = function(op, ...) {
+      list(
+        value = list(
+          list(
+            name = "Tags",
+            term = list(
+              allowMultipleValues = TRUE,
+              showFullyQualifiedName = FALSE
+            )
+          )
+        )
+      )
+    }
+  )
+  local_mocked_bindings(
+    !!!mock_sp_fn(
+      get_sp_list_metadata = function(...) {
+        list(list(id = "id-tags", name = "Tags", displayName = "Tags"))
+      }
+    ),
+    sp_list_rest_request = function(...) stop("REST shouldn't be used")
+  )
+
+  definition <- new_sp_list_definition(
+    display_name = "Sites",
+    columns = list(list(
+      name = "Tags",
+      displayName = "Tags",
+      term = list(allowMultipleValues = TRUE, showFullyQualifiedName = TRUE)
+    ))
+  )
+
+  changes <- compare_sp_list(definition, sp_list = sp_list)
+
+  # A known value that differs is blocked (not unverified)
+  expect_identical(changes[["property"]], "term.showFullyQualifiedName")
+  expect_identical(changes[["action"]], "blocked")
+})

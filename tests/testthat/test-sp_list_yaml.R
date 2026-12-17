@@ -809,6 +809,7 @@ test_that("merge_sp_list_definition keeps untyped columns still in the list", {
     )
   )
   attr(live, "untyped_columns") <- "Link"
+  attr(live, "rest_typed_columns") <- "Tags"
 
   expect_message(
     merged <- merge_sp_list_definition(live, existing),
@@ -819,6 +820,12 @@ test_that("merge_sp_list_definition keeps untyped columns still in the list", {
   expect_named(columns, c("Notes", "Link", "Tags"))
   # Kept from the file since the REST API can't read it
   expect_true(columns$Tags$term$showFullyQualifiedName)
+
+  # Not kept if the type came from the Graph API (which returns it)
+  attr(live, "rest_typed_columns") <- character()
+  merged <- suppressMessages(merge_sp_list_definition(live, existing))
+  tags <- purrr::detect(merged$columns, \(col) col$name == "Tags")
+  expect_null(tags$term$showFullyQualifiedName)
 
   # Without the attribute (e.g. an edited definition), columns of a type the
   # Graph API doesn't return are kept

@@ -845,12 +845,14 @@ as_column_body <- function(col) {
 #'   Defaults to `FALSE`. Folders are listed recursively, which takes one
 #'   request for each folder. Only the deepest folders of each path are
 #'   included.
-#' @param rest_types If `TRUE` (default), get the column type of hyperlink,
-#'   picture, thumbnail, and term columns with the SharePoint REST API, since
-#'   the Graph API doesn't return it. The request is only made if the list has
-#'   a column without a type, and it requires a delegated (user) login. If the
-#'   request fails (e.g. with app credentials), these columns are left out with
-#'   a warning. If `FALSE`, columns without a type are always left out.
+#' @param rest_types If `TRUE` (default), use the SharePoint REST API to get
+#'   the column type of hyperlink, picture, thumbnail, and term columns if the
+#'   Graph API doesn't return it. The Graph API only returns these types for a
+#'   request with the undocumented `Prefer: apiversion=2.1` header, which is
+#'   tried first. The SharePoint REST API is a fallback in case the header
+#'   stops working: it requires a delegated (user) login, and if it fails
+#'   (e.g. with app credentials), these columns are left out with a warning.
+#'   Both requests are only made if the list has a column without a type.
 #'   Columns with a SharePoint type that has no Graph column type (e.g. the
 #'   calendar columns of an Events list) are always left out.
 #' @export
@@ -885,6 +887,7 @@ get_sp_list_definition <- function(
     call = call
   )
   sp_field_types <- attr(columns, "sp_field_types")
+  rest_typed <- attr(columns, "rest_typed")
 
   # Include the Title column only if it differs from the default
   columns <- purrr::discard(
@@ -947,8 +950,10 @@ get_sp_list_definition <- function(
     }
   )
 
-  # Used by write_sp_list_yaml() to keep these columns from an existing file
+  # Used by write_sp_list_yaml() to keep columns and properties that can't be
+  # read from an existing file
   attr(definition, "untyped_columns") <- untyped_names
+  attr(definition, "rest_typed_columns") <- rest_typed
   definition
 }
 
@@ -976,9 +981,8 @@ warn_sp_list_untyped_columns <- function(
       "i" = if (all(known)) {
         "These SharePoint column types can't be used in a list definition."
       } else {
-        "Hyperlink, picture, thumbnail, and term columns don't include a
-        column type when read with the Graph API, and the SharePoint REST API
-        wasn't used or failed (see {.arg rest_types})."
+        "The Graph API didn't return a column type and the SharePoint REST
+        API wasn't used or failed (see {.arg rest_types})."
       }
     ),
     call = call
@@ -1007,9 +1011,8 @@ get_sp_list_definition_views <- function(
 #' Get cleaned column definitions for an existing list
 #'
 #' @param exclude Column names to exclude.
-#' @param rest_types If `TRUE`, get the type of columns the Graph API doesn't
-#'   return a type for with the SharePoint REST API (see
-#'   `fill_sp_list_column_types()`).
+#' @param rest_types If `TRUE`, use the SharePoint REST API as a fallback to
+#'   get column types (see `fill_sp_list_column_types()`).
 #' @returns A list of column definitions using writable columnDefinition
 #'   properties. Columns with a type that the Graph API doesn't return (and
 #'   that couldn't be filled in) have no column type key. The `sp_field_types`
@@ -1047,6 +1050,11 @@ sp_list_live_columns <- function(
   )
 
   untyped <- purrr::map_lgl(meta, \(col) is.null(column_type_key(col)))
+  rest_typed <- purrr::map_lgl(
+    meta,
+    \(col) identical(col[["sp_type_source"]], "rest")
+  )
+  attr(columns, "rest_typed") <- purrr::map_chr(meta[rest_typed], "name")
   attr(columns, "sp_field_types") <- set_names(
     purrr::map_chr(
       meta[untyped],
@@ -1282,6 +1290,7 @@ write_sp_list_yaml <- function(
 
   # Only used for merging
   attr(x, "untyped_columns") <- NULL
+  attr(x, "rest_typed_columns") <- NULL
 
   # Order keys before writing so the returned definition matches the file
   x[["columns"]] <- purrr::map(x[["columns"]], order_column_keys)
@@ -1325,9 +1334,10 @@ write_sp_list_yaml <- function(
 #' Columns that are in `existing` but not in `x` are kept if they may still be
 #' in the list: if `x` is from [get_sp_list_definition()], the columns that it
 #' left out since they have no type (the `untyped_columns` attribute), and
-#' otherwise columns with a type the Graph API doesn't return. Column type
-#' properties the SharePoint REST API can't read (e.g.
-#' `term.showFullyQualifiedName`) are kept from `existing`.
+#' otherwise columns with a type the Graph API doesn't return. For columns
+#' typed with the SharePoint REST API (the `rest_typed_columns` attribute),
+#' column type properties it can't read (e.g. `term.showFullyQualifiedName`)
+#' are kept from `existing`.
 #' @noRd
 merge_sp_list_definition <- function(x, existing, call = caller_env()) {
   new_cols <- set_names(x[["columns"]], purrr::map_chr(x[["columns"]], "name"))
@@ -1337,6 +1347,7 @@ merge_sp_list_definition <- function(x, existing, call = caller_env()) {
   )
 
   untyped <- attr(x, "untyped_columns")
+  rest_typed <- attr(x, "rest_typed_columns")
 
   # Keep columns that may still be in the list and the Title column (which is
   # left out of a live definition if it has default settings)
@@ -1378,7 +1389,12 @@ merge_sp_list_definition <- function(x, existing, call = caller_env()) {
         return(old_cols[[nm]])
       }
 
-      col <- merge_unreadable_props(new_cols[[nm]], old_cols[[nm]])
+      col <- new_cols[[nm]]
+
+      if (nm %in% rest_typed) {
+        col <- merge_unreadable_props(col, old_cols[[nm]])
+      }
+
       custom <- col[["custom"]] %||% old_cols[[nm]][["custom"]]
       col[["custom"]] <- NULL
       col[["custom"]] <- custom

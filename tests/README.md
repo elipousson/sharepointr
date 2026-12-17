@@ -17,13 +17,19 @@ SHAREPOINTR_TEST_SITE_URL=https://contoso.sharepoint.com/sites/sharepointr-tests
 SHAREPOINTR_TEST_WRITE=true
 
 # Optional
-SHAREPOINTR_TEST_TEAM=My Team            # Teams tests (name or id)
+SHAREPOINTR_TEST_TEAM=My Team            # Teams test (interactive only)
 SHAREPOINTR_TEST_PLAN_ID=abc123          # Planner tests
 SHAREPOINTR_TEST_SWEEP_HOURS=6           # see "Cleanup"; 0 turns it off
 ```
 
 With only `SHAREPOINTR_TEST_SITE_URL` set, read-only live tests run and write
-tests skip.
+tests skip. `SHAREPOINTR_TEST_PLAN_ID` must be a plan in the Microsoft 365
+group connected to the test site. The Teams test only runs in an interactive
+session, since getting a team can start a new browser login.
+
+Tests that need files upload them to the shared test folder: Word and Excel
+files bundled with the officer and readxl packages, under names with an
+emoji, spaces, and `%` to test URL encoding.
 
 ### Login
 
@@ -75,8 +81,3 @@ ends during a test, cleanup doesn't run. So the first write test in a run
 also deletes `sharepointr-test-*` lists, libraries, top-level folders in the
 default library, and recycle bin items older than
 `SHAREPOINTR_TEST_SWEEP_HOURS` (default 6).
-
-## Tests that still need specific content
-
-Some live tests still read files and lists on the maintainer's tenant and
-skip for everyone else. They are being moved to the configured site.

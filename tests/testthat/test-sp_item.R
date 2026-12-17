@@ -1,7 +1,10 @@
 test_that("get_sp_item and get_sp_item_properties works", {
-  test_item_url <- "https://bmore.sharepoint.com/:x:/r/sites/DOP-CPR/Shared%20Documents/INSPIRE%20Program%20%F0%9F%8F%AB%F0%9F%9A%B8%F0%9F%8C%B3/INSPIRE%20Program%20Calendar.xlsx?d=w371f5202107241378dd79ad5d09c40f9&csf=1&web=1&e=87t30L"
-
-  skip_if_no_ms_site(test_item_url)
+  skip_if_not_installed("readxl")
+  test_file <- local_test_file(
+    system.file("extdata", "datasets.xlsx", package = "readxl"),
+    type = "x"
+  )
+  test_item_url <- test_file[["url"]]
 
   sp_item <- get_sp_item(test_item_url)
 
@@ -9,6 +12,7 @@ test_that("get_sp_item and get_sp_item_properties works", {
     sp_item,
     "ms_drive_item"
   )
+  expect_identical(sp_item[["properties"]][["name"]], "datasets 100%.xlsx")
 
   sp_item_properties <- get_sp_item_properties(test_item_url)
 
@@ -21,11 +25,11 @@ test_that("get_sp_item and get_sp_item_properties works", {
     {
       download_sp_item(
         item = sp_item,
-        new_path = "INSPIRE Program Calendar.xlsx"
+        new_path = "datasets.xlsx"
       )
 
       expect_true(
-        fs::file_exists("INSPIRE Program Calendar.xlsx")
+        fs::file_exists("datasets.xlsx")
       )
     }
   )

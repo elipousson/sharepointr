@@ -491,14 +491,24 @@ test_that("download_sp_item_version() won't overwrite by default", {
 # live -------------------------------------------------------------------------
 
 test_that("list_sp_item_versions() works with a live item", {
-  skip_on_cran()
-  url <- Sys.getenv("SHAREPOINTR_TEST_VERSIONS_URL")
-  skip_if(url == "", "SHAREPOINTR_TEST_VERSIONS_URL is not set")
-  skip_if_no_ms_site(url)
+  local_file <- fs::path(withr::local_tempdir(), "versions.txt")
+  writeLines("version 1", local_file)
+  test_file <- local_test_file(local_file, name = "versions.txt")
 
-  out <- list_sp_item_versions(item_url = url)
+  # Each upload of the same file adds a version
+  for (i in 2:3) {
+    writeLines(paste("version", i), local_file)
+    suppressMessages(upload_sp_item(
+      file = local_file,
+      dest = dirname(test_file[["path"]]),
+      drive = test_file[["drive"]],
+      overwrite = TRUE
+    ))
+  }
+
+  out <- list_sp_item_versions(item_url = test_file[["url"]])
 
   expect_s3_class(out, "data.frame")
-  expect_gt(nrow(out), 0L)
+  expect_identical(nrow(out), 3L)
   expect_s3_class(out$last_modified, "POSIXct")
 })

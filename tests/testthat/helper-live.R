@@ -493,9 +493,12 @@ local_test_folder <- function(label = NULL) {
   folder
 }
 
-#' Build a "Copy link"-style URL (`/:f:/r/`) for a folder in a drive
+#' Build a "Copy link"-style URL (e.g. `/:f:/r/`) for an item in a drive
+#'
+#' @param type The link type: `"f"` for a folder, `"w"` for a Word document,
+#'   `"x"` for an Excel workbook, or `"u"` for other files.
 #' @noRd
-sp_test_folder_url <- function(drive, path) {
+sp_test_folder_url <- function(drive, path, type = "f") {
   url_parts <- httr2::url_parse(drive[["properties"]][["webUrl"]])
   server_path <- paste0(sp_drive_server_path(drive), "/", path)
 
@@ -503,8 +506,53 @@ sp_test_folder_url <- function(drive, path) {
     url_parts[["scheme"]],
     "://",
     url_parts[["hostname"]],
-    "/:f:/r/",
+    "/:",
+    type,
+    ":/r/",
     utils::URLencode(server_path)
+  )
+}
+
+#' Upload a file to the shared test folder for one test
+#'
+#' Uploads `file` (e.g. a file bundled with a suggested package) to a new
+#' subfolder of the shared test folder and deletes the subfolder when the
+#' calling test ends. The default subfolder and file names include an emoji,
+#' a space, and a `%` to test URL encoding.
+#' @param name File name to upload as. Defaults to the name of `file` with
+#'   " 100%" added before the extension.
+#' @param type Link type for the returned `url` (see `sp_test_folder_url()`).
+#' @returns A list with `drive`, `path` (the file path in the drive), and
+#'   `url`.
+#' @noRd
+local_test_file <- function(
+  file,
+  name = NULL,
+  type = "u",
+  env = parent.frame()
+) {
+  folder <- local_test_folder(label = "Files \U0001F3EB\U0001F6B8")
+  withr::defer(sp_test_delete(folder[["path"]], folder[["drive"]]), envir = env)
+
+  name <- name %||%
+    paste0(
+      tools::file_path_sans_ext(basename(file)),
+      " 100%.",
+      tools::file_ext(file)
+    )
+  local_file <- fs::path(withr::local_tempdir(.local_envir = env), name)
+  fs::file_copy(file, local_file)
+
+  path <- suppressMessages(upload_sp_item(
+    file = local_file,
+    dest = folder[["path"]],
+    drive = folder[["drive"]]
+  ))
+
+  list(
+    drive = folder[["drive"]],
+    path = path,
+    url = sp_test_folder_url(folder[["drive"]], path, type = type)
   )
 }
 

@@ -74,69 +74,33 @@ test_that("get_sp_list_column works", {
   )
 })
 
-test_that("create_sp_list, update_sp_list, and delete_sp_list work", {
+# One list for the list and column functions, to limit the lists created on
+# the test site
+test_that("create_sp_list, list column functions, update_sp_list, and delete_sp_list work", {
+  skip_if_not_installed("yaml12")
   test_site_url <- skip_if_no_test_write()
 
+  # The documented example definition creates a list that matches it
+  definition <- read_sp_list_yaml(
+    system.file("extdata", "example-list.yaml", package = "sharepointr")
+  )
   list_name <- sp_test_marker("create-list")
 
-  sp_list <- create_sp_list(
+  sp_list <- suppressMessages(create_sp_list(
+    definition = definition,
     list_name = list_name,
-    description = "Temporary list created by sharepointr tests",
-    site_url = test_site_url,
-    columns = create_column_definition_list(
-      data.frame(
-        name = c("TextColumn", "NumberColumn"),
-        type = c("text", "number")
-      )
-    )
-  )
+    site_url = test_site_url
+  ))
+  withr::defer(sp_test_delete_list(sp_list))
 
   expect_s3_class(sp_list, "ms_list")
-
-  withr::defer(sp_test_delete_list(sp_list))
-
   expect_identical(sp_list[["properties"]][["displayName"]], list_name)
 
-  update_sp_list(
-    sp_list = sp_list,
-    description = "Updated description"
-  )
+  definition[["displayName"]] <- list_name
+  changes <- suppressMessages(compare_sp_list(definition, sp_list = sp_list))
+  expect_identical(nrow(changes), 0L)
 
-  updated_list <- get_sp_list(
-    list_id = sp_list[["properties"]][["id"]],
-    site_url = test_site_url
-  )
-
-  expect_identical(
-    updated_list[["properties"]][["description"]],
-    "Updated description"
-  )
-
-  list_id <- sp_list[["properties"]][["id"]]
-
-  delete_sp_list(
-    sp_list = sp_list,
-    confirm = FALSE
-  )
-
-  expect_error(
-    get_sp_list(list_id = list_id, site_url = test_site_url)
-  )
-})
-
-test_that("create_sp_list_column, update_sp_list_column, and delete_sp_list_column work", {
-  test_site_url <- skip_if_no_test_write()
-
-  list_name <- sp_test_marker("list-column")
-
-  sp_list <- create_sp_list(
-    list_name = list_name,
-    description = "Temporary list created by sharepointr tests",
-    site_url = test_site_url
-  )
-
-  withr::defer(sp_test_delete_list(sp_list))
-
+  # Columns
   create_sp_list_column(
     sp_list = sp_list,
     column_name = "TextColumn",
@@ -177,6 +141,34 @@ test_that("create_sp_list_column, update_sp_list_column, and delete_sp_list_colu
       sp_list = sp_list,
       column_name = "TextColumn"
     )
+  )
+
+  # List properties
+  update_sp_list(
+    sp_list = sp_list,
+    description = "Updated description"
+  )
+
+  updated_list <- get_sp_list(
+    list_id = sp_list[["properties"]][["id"]],
+    site_url = test_site_url
+  )
+
+  expect_identical(
+    updated_list[["properties"]][["description"]],
+    "Updated description"
+  )
+
+  # Delete
+  list_id <- sp_list[["properties"]][["id"]]
+
+  delete_sp_list(
+    sp_list = sp_list,
+    confirm = FALSE
+  )
+
+  expect_error(
+    get_sp_list(list_id = list_id, site_url = test_site_url)
   )
 })
 

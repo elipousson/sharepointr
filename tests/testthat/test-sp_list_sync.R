@@ -689,7 +689,7 @@ test_that("diff_column_definition returns only changed properties", {
   )
 })
 
-test_that("sync_sp_list updates a live list", {
+test_that("sync_sp_list updates columns and views on a live list", {
   skip_if_not_installed("yaml12")
   test_site_url <- skip_if_no_test_write()
 
@@ -857,36 +857,30 @@ test_that("sync_sp_list updates a live list", {
     ),
     "unchanged"
   )
-})
 
-test_that("sync_sp_list updates views on a live list", {
-  test_site_url <- skip_if_no_test_write()
+  # Views (on the same list, to limit the lists created on the test site).
+  # Views are only compared when a definition has a `views` element.
+  view_rows <- function(changes) changes[changes[["object"]] %in% "view", ]
 
-  definition <- as_sp_list_definition(list(
-    displayName = sp_test_marker("sync-views"),
-    description = "Temporary list created by sharepointr tests",
-    columns = list(
-      list(name = "Status", choice = list(choices = c("Active", "Closed"))),
-      list(name = "Amount", number = list())
-    ),
-    views = list(
-      list(Title = "All Items", ViewFields = c("LinkTitle", "Status")),
-      list(Title = "Working", ViewFields = c("LinkTitle", "Amount"))
-    )
-  ))
-
-  sp_list <- suppressMessages(
-    create_sp_list(definition = definition, site_url = test_site_url)
+  with_views <- updated
+  with_views[["views"]] <- list(
+    list(Title = "All Items", ViewFields = c("LinkTitle", "Status")),
+    list(Title = "Working", ViewFields = c("LinkTitle", "Amount"))
   )
 
-  withr::defer(sp_test_delete_list(sp_list))
-
-  expect_identical(nrow(compare_sp_list(definition, sp_list = sp_list)), 0L)
+  applied <- suppressMessages(
+    sync_sp_list(with_views, sp_list = sp_list, dry_run = FALSE)
+  )
+  expect_true(all(view_rows(applied)[["status"]] == "applied"))
+  expect_identical(
+    nrow(view_rows(compare_sp_list(with_views, sp_list = sp_list))),
+    0L
+  )
 
   working_id <- get_sp_list_view(sp_list, view_title = "Working")[["Id"]]
 
-  updated <- definition
-  updated[["views"]] <- list(
+  renamed_views <- with_views
+  renamed_views[["views"]] <- list(
     # Renamed using the view Id, with a new field order and row limit
     list(
       Title = "Working Renamed",
@@ -899,14 +893,17 @@ test_that("sync_sp_list updates views on a live list", {
       Title = "Active",
       DefaultView = TRUE,
       ViewFields = c("LinkTitle", "Status", "Amount"),
-      ViewQuery = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Active</Value></Eq></Where>"
+      ViewQuery = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">a</Value></Eq></Where>"
     )
   )
 
-  applied <- suppressMessages(
-    sync_sp_list(updated, sp_list = sp_list, dry_run = FALSE, delete = TRUE)
-  )
-  expect_true(all(applied[["status"]] == "applied"))
+  applied <- suppressMessages(sync_sp_list(
+    renamed_views,
+    sp_list = sp_list,
+    dry_run = FALSE,
+    delete = TRUE
+  ))
+  expect_true(all(view_rows(applied)[["status"]] == "applied"))
 
   views <- list_sp_list_views(sp_list)
   expect_setequal(views[["Title"]], c("Working Renamed", "Active"))
@@ -917,7 +914,16 @@ test_that("sync_sp_list updates views on a live list", {
   expect_identical(renamed[["ViewFields"]], c("Amount", "LinkTitle"))
   expect_identical(renamed[["RowLimit"]], 50L)
 
-  expect_identical(nrow(compare_sp_list(updated, sp_list = sp_list)), 0L)
+  expect_identical(
+    nrow(view_rows(compare_sp_list(renamed_views, sp_list = sp_list))),
+    0L
+  )
+
+  # Columns weren't changed by the view syncs
+  expect_identical(
+    compare_sp_list(renamed_views, sp_list = sp_list)[["property"]],
+    "validation"
+  )
 })
 
 test_that("compare_sp_list blocks adding a list column with a long name", {

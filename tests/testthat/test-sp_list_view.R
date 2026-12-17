@@ -387,89 +387,16 @@ test_that("create_sp_list_definition_views creates views and sets the default vi
   expect_identical(calls[[3]][["props"]], list(DefaultView = TRUE))
 })
 
-test_that("list view functions work with a live list", {
-  test_site_url <- skip_if_no_test_write()
-
-  sp_list <- suppressMessages(
-    create_sp_list(
-      list_name = sp_test_marker("views"),
-      description = "Temporary list created by sharepointr tests",
-      columns = list(
-        create_text_column("Project"),
-        create_choice_column("Status", c("Active", "Closed")),
-        create_number_column("Amount")
-      ),
-      site_url = test_site_url
-    )
-  )
-
-  withr::defer(sp_test_delete_list(sp_list))
-
-  views <- list_sp_list_views(sp_list)
-  expect_identical(views[["Title"]], "All Items")
-
-  view <- suppressMessages(
-    create_sp_list_view(
-      sp_list,
-      title = "Active Projects",
-      view_fields = c("LinkTitle", "Status", "Amount"),
-      view_query = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Active</Value></Eq></Where>",
-      row_limit = 50,
-      custom_formatter = list(
-        `$schema` = "https://developer.microsoft.com/json-schemas/sp/v2/row-formatting.schema.json",
-        additionalRowClass = "sp-field-severity--good"
-      )
-    )
-  )
-
-  expect_identical(view[["ViewFields"]], c("LinkTitle", "Status", "Amount"))
-  expect_identical(view[["RowLimit"]], 50L)
-
-  # The saved query matches the proposed query
-  expect_message(
-    update_sp_list_view(
-      sp_list,
-      view_title = "Active Projects",
-      view_query = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Active</Value></Eq></Where>"
-    ),
-    "unchanged"
-  )
-
-  updated <- suppressMessages(
-    update_sp_list_view(
-      sp_list,
-      view_title = "Active Projects",
-      title = "Active",
-      view_fields = c("LinkTitle", "Amount"),
-      default_view = TRUE
-    )
-  )
-
-  expect_identical(updated[["Title"]], "Active")
-  expect_identical(updated[["ViewFields"]], c("LinkTitle", "Amount"))
-  expect_true(updated[["DefaultView"]])
-  expect_identical(get_sp_list_view(sp_list)[["Title"]], "Active")
-
-  # All Items is no longer the default view, so it can be deleted
-  suppressMessages(delete_sp_list_view(
-    sp_list,
-    view_title = "All Items",
-    confirm = FALSE
-  ))
-  expect_identical(list_sp_list_views(sp_list)[["Title"]], "Active")
-
-  expect_error(
-    delete_sp_list_view(sp_list, view_title = "Active", confirm = FALSE),
-    "default view"
-  )
-})
-
-test_that("create_sp_list and write_sp_list_yaml support definition views", {
+# One list for creating views from a definition and for the view functions,
+# to limit the lists created on the test site
+test_that("definition views and the view functions work with a live list", {
   skip_if_not_installed("yaml12")
   test_site_url <- skip_if_no_test_write()
 
+  active_query <- "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Active</Value></Eq></Where>"
+
   definition <- as_sp_list_definition(list(
-    displayName = sp_test_marker("definition-views"),
+    displayName = sp_test_marker("views"),
     description = "Temporary list created by sharepointr tests",
     columns = list(
       list(name = "Status", choice = list(choices = c("Active", "Closed"))),
@@ -480,7 +407,7 @@ test_that("create_sp_list and write_sp_list_yaml support definition views", {
         Title = "Active",
         DefaultView = TRUE,
         ViewFields = c("LinkTitle", "Status", "Amount"),
-        ViewQuery = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Active</Value></Eq></Where>",
+        ViewQuery = active_query,
         RowLimit = 50L,
         CustomFormatter = list(additionalRowClass = "sp-field-severity--good")
       ),
@@ -494,6 +421,7 @@ test_that("create_sp_list and write_sp_list_yaml support definition views", {
 
   withr::defer(sp_test_delete_list(sp_list))
 
+  # create_sp_list() creates the definition views
   views <- list_sp_list_views(sp_list)
   expect_setequal(views[["Title"]], c("All Items", "Active"))
   expect_identical(views[["Title"]][views[["DefaultView"]]], "Active")
@@ -523,6 +451,64 @@ test_that("create_sp_list and write_sp_list_yaml support definition views", {
   )
   expect_true(is_string(active[["Id"]]))
   expect_identical(read_sp_list_yaml(path), written)
+
+  # create_sp_list_view()
+  view <- suppressMessages(
+    create_sp_list_view(
+      sp_list,
+      title = "Closed Items",
+      view_fields = c("LinkTitle", "Status", "Amount"),
+      view_query = "<Where><Eq><FieldRef Name=\"Status\"/><Value Type=\"Choice\">Closed</Value></Eq></Where>",
+      row_limit = 25,
+      custom_formatter = list(
+        `$schema` = "https://developer.microsoft.com/json-schemas/sp/v2/row-formatting.schema.json",
+        additionalRowClass = "sp-field-severity--blocked"
+      )
+    )
+  )
+
+  expect_identical(view[["ViewFields"]], c("LinkTitle", "Status", "Amount"))
+  expect_identical(view[["RowLimit"]], 25L)
+
+  # update_sp_list_view(): the saved query matches the proposed query
+  expect_message(
+    update_sp_list_view(
+      sp_list,
+      view_title = "Active",
+      view_query = active_query
+    ),
+    "unchanged"
+  )
+
+  updated <- suppressMessages(
+    update_sp_list_view(
+      sp_list,
+      view_title = "Closed Items",
+      title = "Closed",
+      view_fields = c("LinkTitle", "Amount"),
+      default_view = TRUE
+    )
+  )
+
+  expect_identical(updated[["Title"]], "Closed")
+  expect_identical(updated[["ViewFields"]], c("LinkTitle", "Amount"))
+  expect_true(updated[["DefaultView"]])
+  expect_identical(get_sp_list_view(sp_list)[["Title"]], "Closed")
+
+  # delete_sp_list_view(): views that aren't the default can be deleted
+  for (title in c("All Items", "Active")) {
+    suppressMessages(delete_sp_list_view(
+      sp_list,
+      view_title = title,
+      confirm = FALSE
+    ))
+  }
+  expect_identical(list_sp_list_views(sp_list)[["Title"]], "Closed")
+
+  expect_error(
+    delete_sp_list_view(sp_list, view_title = "Closed", confirm = FALSE),
+    "default view"
+  )
 })
 
 test_that("create_sp_list_view errors for view arguments with view_definition", {

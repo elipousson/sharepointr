@@ -77,6 +77,14 @@ write_sp_list_yaml(
   List display name. Used by `as_sp_list_definition()` if `x` is an
   unnamed list of column definitions.
 
+- sp_list:
+
+  For `get_sp_list_definition()`, a `ms_list` object (e.g. from
+  [`get_sp_list()`](https://elipousson.github.io/sharepointr/reference/sp_list.md)).
+  If `NULL`, the list is found with arguments passed to
+  [`get_sp_list()`](https://elipousson.github.io/sharepointr/reference/sp_list.md)
+  with `...` (e.g. `list_name` and `site_url`).
+
 - keep:
 
   One of "visible" (default) or "all". Use "all" to include hidden

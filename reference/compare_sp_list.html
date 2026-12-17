@@ -144,12 +144,14 @@ changing the list.</p></dd>
 
 <dt id="arg-delete">delete<a class="anchor" aria-label="anchor" href="#arg-delete"></a></dt>
 <dd><p>If <code>TRUE</code>, delete columns and views that aren't in the
-definitions. Defaults to <code>FALSE</code>.</p></dd>
+definitions. Defaults to <code>FALSE</code>. Deleting a column also deletes its
+values, so columns are only deleted if <code>allow_data_loss = TRUE</code> too.</p></dd>
 
 
 <dt id="arg-allow-data-loss">allow_data_loss<a class="anchor" aria-label="anchor" href="#arg-allow-data-loss"></a></dt>
 <dd><p>If <code>TRUE</code>, apply changes that may cause data loss
-(see details). Defaults to <code>FALSE</code>.</p></dd>
+(see details), including deleting columns if <code>delete = TRUE</code>. Defaults to
+<code>FALSE</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

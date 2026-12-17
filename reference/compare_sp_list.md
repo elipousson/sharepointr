@@ -97,12 +97,13 @@ sync_sp_list(
 - delete:
 
   If `TRUE`, delete columns and views that aren't in the definitions.
-  Defaults to `FALSE`.
+  Defaults to `FALSE`. Deleting a column also deletes its values, so
+  columns are only deleted if `allow_data_loss = TRUE` too.
 
 - allow_data_loss:
 
-  If `TRUE`, apply changes that may cause data loss (see details).
-  Defaults to `FALSE`.
+  If `TRUE`, apply changes that may cause data loss (see details),
+  including deleting columns if `delete = TRUE`. Defaults to `FALSE`.
 
 ## Value
 

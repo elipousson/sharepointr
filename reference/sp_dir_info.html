@@ -138,7 +138,9 @@ information. If <code>drive_name</code> is a URL, it is used as <code>drive_url<
     <dt><code>default_drive_name</code></dt>
 <dd><p>Drive name string used only if input is a document
 URL and drive name is not part of the URL. Defaults to
-<code>getOption("sharepointr.default_drive_name", "Documents")</code></p></dd>
+<code>getOption("sharepointr.default_drive_name", "Documents")</code>. If
+<code>drive_name</code>, <code>drive_id</code>, and <code>drive_url</code> are all <code>NULL</code>, the default
+document library for the site is used.</p></dd>
 
     <dt><code>cache</code></dt>
 <dd><p>If <code>TRUE</code>, cache drive to a file using <code><a href="sp_drive.html">cache_sp_drive()</a></code>.</p></dd>

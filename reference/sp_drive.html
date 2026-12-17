@@ -126,7 +126,9 @@ included in the URL.</p></dd>
 <dt id="arg-default-drive-name">default_drive_name<a class="anchor" aria-label="anchor" href="#arg-default-drive-name"></a></dt>
 <dd><p>Drive name string used only if input is a document
 URL and drive name is not part of the URL. Defaults to
-<code>getOption("sharepointr.default_drive_name", "Documents")</code></p></dd>
+<code>getOption("sharepointr.default_drive_name", "Documents")</code>. If
+<code>drive_name</code>, <code>drive_id</code>, and <code>drive_url</code> are all <code>NULL</code>, the default
+document library for the site is used.</p></dd>
 
 
 <dt id="arg-cache">cache<a class="anchor" aria-label="anchor" href="#arg-cache"></a></dt>

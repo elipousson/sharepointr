@@ -96,6 +96,12 @@ delete_sp_recycle_bin_items(
   A `ms_drive` object. If `drive` is supplied, `drive_name` and
   `drive_id` are ignored.
 
+- site_url:
+
+  A SharePoint site URL. Used to get the drive if `drive` is `NULL`.
+  Without `drive_name` or `drive_id`, the default document library for
+  the site is used.
+
 - items:
 
   A data frame returned by `list_sp_recycle_bin()` (or a subset of its

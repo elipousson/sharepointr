@@ -617,6 +617,27 @@
 
 ### Fixes
 
+- [`create_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
+  [`update_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
+  and the other list item functions now write a value supplied for a
+  lookup or person column by its name (e.g. `Owner`) to the
+  `"{name}LookupId"` field (e.g. `OwnerLookupId`), with a message. The
+  Graph API ignored the value without an error, so the item was created
+  or updated without it. Values are only renamed if `coerce` isn’t
+  `"asis"` and the data doesn’t also have the `"{name}LookupId"` field.
+  (2026-12-17)
+
+- [`get_sp_drive()`](https://elipousson.github.io/sharepointr/reference/sp_drive.md)
+  and the functions that use it
+  (e.g. [`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
+  [`sp_dir_info()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md),
+  and
+  [`upload_sp_item()`](https://elipousson.github.io/sharepointr/reference/upload_sp_item.md))
+  now use the default document library of the site if `drive_name`,
+  `drive_id`, and `drive_url` are all `NULL`. Before, a site URL alone
+  was an error (“Exactly one of `drive_name` or `drive_id` must be
+  supplied”). (2026-12-17)
+
 - [`list_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)
   now returns the IDs of multiple value lookup and person columns in
   `"{name}LookupId"`. The Graph API only returns them in the `"{name}"`
@@ -893,6 +914,23 @@
 
 ### Changes
 
+- With `validate = "error"`,
+  [`create_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
+  [`update_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md),
+  and the other list item functions now only error for a single line of
+  text value over 255 characters, which SharePoint rejects. Text longer
+  than the column `maxLength`, numbers outside the column range, values
+  that aren’t a choice, and missing required values are now always a
+  warning: live tests showed that SharePoint stores them (the column
+  rules are only enforced by SharePoint forms). Text length is now
+  counted in UTF-16 code units like SharePoint, so most emoji count as 2
+  characters. (2026-12-17)
+- `sync_sp_list(delete = TRUE)` now only deletes a column if
+  `allow_data_loss = TRUE` too, since deleting a column deletes its
+  values and list columns can’t be restored.
+  [`compare_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md)
+  marks column deletes with `data_loss = TRUE` and a note. Deleting
+  views only needs `delete = TRUE`. (2026-12-17)
 - [`get_sp_item()`](https://elipousson.github.io/sharepointr/reference/get_sp_item.md),
   [`get_sp_item_properties()`](https://elipousson.github.io/sharepointr/reference/sp_item_properties.md),
   [`sp_dir_info()`](https://elipousson.github.io/sharepointr/reference/sp_dir_info.md)

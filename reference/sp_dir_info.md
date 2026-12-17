@@ -98,7 +98,9 @@ list_sp_drive_items(
 
   :   Drive name string used only if input is a document URL and drive
       name is not part of the URL. Defaults to
-      `getOption("sharepointr.default_drive_name", "Documents")`
+      `getOption("sharepointr.default_drive_name", "Documents")`. If
+      `drive_name`, `drive_id`, and `drive_url` are all `NULL`, the
+      default document library for the site is used.
 
   `cache`
 

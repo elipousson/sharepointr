@@ -69,7 +69,9 @@ get_sp_list_item_version(
   [`dplyr::between()`](https://dplyr.tidyverse.org/reference/between.html)).
   Use `NA` for an open start or end. A `Date` end includes that whole
   day. Character values are parsed as UTC. If the lubridate package is
-  installed, a `lubridate::interval()` is also accepted.
+  installed, a
+  [`lubridate::interval()`](https://lubridate.tidyverse.org/reference/interval.html)
+  is also accepted.
 
 - fields:
 

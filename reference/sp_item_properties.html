@@ -201,14 +201,21 @@ that isn't a list field.</p></li>
 definitions, after values are coerced. One of:</p><ul><li><p><code>"none"</code> (default): don't check values.</p></li>
 <li><p><code>"warn"</code>: warn and send the items.</p></li>
 <li><p><code>"error"</code>: error before any items are sent.</p></li>
-</ul><p>Values are checked for text longer than the column <code>maxLength</code>, numbers
-outside the column minimum and maximum, choices that aren't in a choice
-column (unless the column allows text entry), and missing values in required
-columns that have no default value. Missing required values are checked
+</ul><p>Values are checked for single line of text values over 255 characters,
+text longer than the column <code>maxLength</code>, numbers outside the column
+minimum and maximum, choices that aren't in a choice column (unless the
+column allows text entry), and missing values in required columns that
+have no default value. Text length is counted like SharePoint counts it
+(most emoji count as 2 characters). Missing required values are checked
 for new items and for updates that replace values with <code>NA</code> (<code>na_fields = "replace"</code>), since other fields are left unchanged. Values that don't
-match are reported together (up to 10). Missing required values are always
-a warning (even with <code>validate = "error"</code>) since SharePoint creates items
-without them. Field names are checked with <code>unmatched_fields</code>.</p></dd>
+match are reported together (up to 10). Field names are checked with
+<code>unmatched_fields</code>.</p>
+<p>SharePoint rejects a single line of text value over 255 characters (and
+the request fails), so this is an error with <code>validate = "error"</code>. The
+other values are always a warning (even with <code>validate = "error"</code>)
+because SharePoint stores them: the column rules are only enforced by
+SharePoint forms, so the item can't be saved in a form until the value is
+fixed.</p></dd>
 
 
 <dt id="arg-na-fields">na_fields<a class="anchor" aria-label="anchor" href="#arg-na-fields"></a></dt>

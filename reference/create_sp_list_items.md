@@ -191,16 +191,23 @@ update_sp_list_item(
 
   - `"error"`: error before any items are sent.
 
-  Values are checked for text longer than the column `maxLength`,
-  numbers outside the column minimum and maximum, choices that aren't in
-  a choice column (unless the column allows text entry), and missing
-  values in required columns that have no default value. Missing
-  required values are checked for new items and for updates that replace
-  values with `NA` (`na_fields = "replace"`), since other fields are
-  left unchanged. Values that don't match are reported together (up to
-  10). Missing required values are always a warning (even with
-  `validate = "error"`) since SharePoint creates items without them.
-  Field names are checked with `unmatched_fields`.
+  Values are checked for single line of text values over 255 characters,
+  text longer than the column `maxLength`, numbers outside the column
+  minimum and maximum, choices that aren't in a choice column (unless
+  the column allows text entry), and missing values in required columns
+  that have no default value. Text length is counted like SharePoint
+  counts it (most emoji count as 2 characters). Missing required values
+  are checked for new items and for updates that replace values with
+  `NA` (`na_fields = "replace"`), since other fields are left unchanged.
+  Values that don't match are reported together (up to 10). Field names
+  are checked with `unmatched_fields`.
+
+  SharePoint rejects a single line of text value over 255 characters
+  (and the request fails), so this is an error with
+  `validate = "error"`. The other values are always a warning (even with
+  `validate = "error"`) because SharePoint stores them: the column rules
+  are only enforced by SharePoint forms, so the item can't be saved in a
+  form until the value is fixed.
 
 - create_list:
 

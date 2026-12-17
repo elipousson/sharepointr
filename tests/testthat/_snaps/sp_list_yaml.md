@@ -215,7 +215,7 @@
         - name: BudgetText
           displayName: Budget ($)
           calculated:
-            formula: "=IF(ISBLANK([Budget]),\"\",USDOLLAR([Budget],0))"
+            formula: =IF(ISBLANK([Budget]),"",USDOLLAR([Budget],0))
             outputType: text
 
 # write_sp_list_yaml keeps the header and custom metadata from an existing file

@@ -16,7 +16,14 @@ planned changes (`dry_run = TRUE`) and doesn't delete columns or views
 ## Usage
 
 ``` r
-compare_sp_list(definitions, sp_list = NULL, ..., views = TRUE, folders = TRUE)
+compare_sp_list(
+  definitions,
+  sp_list = NULL,
+  ...,
+  views = TRUE,
+  folders = TRUE,
+  rest_types = TRUE
+)
 
 sync_sp_list(
   definitions,
@@ -26,7 +33,8 @@ sync_sp_list(
   delete = FALSE,
   allow_data_loss = FALSE,
   views = TRUE,
-  folders = TRUE
+  folders = TRUE,
+  rest_types = TRUE
 )
 ```
 
@@ -68,6 +76,18 @@ sync_sp_list(
 
   If `TRUE` (default), compare folders if the definition has a `folders`
   element. If `FALSE`, folders are skipped.
+
+- rest_types:
+
+  If `TRUE` (default), use the SharePoint REST API to get the column
+  type of hyperlink, picture, thumbnail, and term columns if the Graph
+  API request with the `Prefer: apiversion=2.1` header doesn't return
+  it. The requests are only made if a declared column or a column that
+  may be deleted has no type. The SharePoint REST API requires a
+  delegated (user) login. If it fails (e.g. with app credentials), a
+  warning is given once for each site and these columns are unverified
+  (if declared) or blocked (if not). Ignored if `sp_list` is a list of
+  column metadata.
 
 - dry_run:
 
@@ -130,6 +150,25 @@ document library (e.g. `FileLeafRef` or `_ExtendedDescription`) are also
 excluded unless they're included in the definitions. Columns in the list
 that aren't in the definitions are returned with `action = "delete"`.
 
+The Graph API only returns the column type for hyperlink, picture,
+thumbnail, and term columns for a request with the undocumented
+`Prefer: apiversion=2.1` header. If the list has one of these columns,
+the column types are read with one more Graph request with the header,
+or, if that doesn't return them, one SharePoint REST API request (see
+`rest_types`). These columns are compared like other columns, but
+changes to their column type properties (e.g.
+`hyperlinkOrPicture.isPicture`) are blocked. If the type was read with
+the SharePoint REST API, `term.showFullyQualifiedName` can't be read so
+it is unverified.
+
+A column without a type that isn't in the definitions is returned with
+`action = "blocked"` instead of `"delete"`, so `sync_sp_list()` never
+deletes it (deleting a column also deletes its values). This happens if
+the SharePoint REST API request fails or `rest_types = FALSE`, and for
+SharePoint column types that have no Graph API column type (e.g. the
+calendar columns of an Events list). Delete these columns with
+[`delete_sp_list_column()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_column.md).
+
 Each change has one of these actions:
 
 - `"add"`: the column or view isn't in the list.
@@ -140,15 +179,16 @@ Each change has one of these actions:
 
 - `"blocked"`: the change can't be made. This includes changing the
   column type (e.g. text to number), changing a lookup column's source
-  list, adding a column type the Graph API can't create, adding a list
-  column with a name longer than 32 characters (which SharePoint would
-  cut), changing the list template, and removing the default view
-  without setting another default view.
+  list, adding a list column with a name longer than 32 characters
+  (which SharePoint would cut), changing the list template, removing the
+  default view without setting another default view, and deleting a
+  column that isn't in the definitions when the Graph API doesn't return
+  its column type (see below).
 
 - `"unverified"`: the current value can't be read with the Graph API.
   This includes `validation` (which `sync_sp_list()` applies every time)
-  and columns where the Graph API doesn't return the column type
-  (hyperlink, picture, thumbnail, and term columns).
+  and the type of hyperlink, picture, thumbnail, and term columns if it
+  can't be read (see below).
 
 A column's internal name can't be changed. A renamed column is returned
 as a column to add and a column to delete.
@@ -204,6 +244,9 @@ can't change them. These changes use the SharePoint REST API
   choice keeps existing values. Switching to a single choice may drop
   values from items with more than one choice, so it is skipped unless
   `allow_data_loss = TRUE`.
+
+- `hyperlinkOrPicture.isPicture`: switching between a hyperlink and a
+  picture column keeps existing values.
 
 - `validation`: the Graph API can't create or update column validation.
 

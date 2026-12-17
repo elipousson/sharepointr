@@ -96,11 +96,18 @@ name]</p>
 <p>https://[tenant].sharepoint.com/:[url type]:/[permissions]/sites/[site
 name]/[drive name (with possible "Shared" prefix)]/[folder path]/[folder
 name]/?[additional query parameters]</p>
-<p>SharePoint Planner URL:</p>
+<p>Planner URL (parsed into <code>plan_id</code>, <code>task_id</code>, <code>group_id</code>, and <code>tenant_id</code>
+with any parts that aren't in the URL set to <code>NULL</code>):</p>
+<p>https://planner.cloud.microsoft/ui/web/plan/[plan id]/view/board?tid=[tenant
+id]</p>
+<p>https://planner.cloud.microsoft/ui/web/v1/plan/[plan id]?tid=[tenant id]
+(share link)</p>
+<p>https://planner.cloud.microsoft/ui/web/v1/plan/[plan
+id]/view/board/task/[task id]?tid=[tenant id] (task)</p>
+<p>https://planner.cloud.microsoft/[organization domain name]/... (guest
+access)</p>
 <p>https://tasks.office.com/[tenant].onmicrosoft.com/en-US/Home/Planner/#/
-plantaskboard?groupId=[Group ID]&amp;planId=[Plan ID] (former)</p>
-<p>https://planner.cloud.microsoft/webui/v1/plan/[Plan ID]?tid=[tenant]
-(current)</p>
+plantaskboard?groupId=[group id]&amp;planId=[plan id] (former)</p>
 <p>SharePoint Document Library (or Drive) URL:</p>
 <p>https://[tenant].sharepoint.com/sites/[tenant]/[drive name (with
 possible "Shared" prefix)]/Forms/AllItems.aspx</p>

@@ -202,7 +202,8 @@ can't be converted are left unchanged with a warning. Data with <code>sf</code>
 geometry columns is an error.</p></li>
 <li><p><code>"asis"</code>: send values unchanged.</p></li>
 <li><p><code>"geometry"</code>: do everything in <code>"basic"</code> and convert <code>sf</code> geometry
-columns to well-known text (WKT) with <code><a href="https://r-spatial.github.io/sf/reference/st_as_text.html" class="external-link">sf::st_as_text()</a></code>.</p></li>
+columns to well-known text (WKT) with <code><a href="https://r-spatial.github.io/sf/reference/st_as_text.html" class="external-link">sf::st_as_text()</a></code> for a text
+column or (for points) a geolocation column.</p></li>
 </ul><p>Coercion changes types but doesn't check values. Use <code>validate</code> to check
 values. See the section on single item functions for the cost of coercion
 with <code>update_sp_list_item()</code>.</p></dd>
@@ -316,7 +317,21 @@ fields that do not have corresponding names in data remain blank.</p></li>
 columns are dropped before adding items to the list.</p></li>
 <li><p>If <code>unmatched_fields = "error"</code> and any names in data do not match fields,
 the function errors.</p></li>
-</ul></div>
+</ul><p>Hyperlink, picture, and geolocation values</p><ul><li><p>A hyperlink or picture value is a list with a <code>Url</code> and an optional
+<code>Description</code> element, e.g. <code>list(Url = "https://example.com/", Description = "Example")</code>. A URL alone (as text) isn't accepted. In a data
+frame, use a list-column or a data frame column with <code>Url</code> and
+<code>Description</code> columns (the format returned by <code><a href="sp_list_item.html">list_sp_list_items()</a></code>).</p></li>
+<li><p>A geolocation value is a list with <code>latitude</code> and <code>longitude</code> elements
+(the format returned by <code><a href="sp_list_item.html">list_sp_list_items()</a></code>) or well-known text for a
+point with longitude first, e.g. <code>"POINT (-76.6108 39.2908)"</code>. With
+<code>coerce = "geometry"</code>, an <code>sf</code> point column is converted to well-known
+text. Coordinates must be longitude and latitude (e.g. EPSG:4326) so
+transform the data first with <code><a href="https://r-spatial.github.io/sf/reference/st_transform.html" class="external-link">sf::st_transform()</a></code> if needed.</p></li>
+</ul><p>The Graph API only accepts these values with an undocumented <code>Prefer: apiversion=2.1</code> request header, so the header is sent for any request that
+includes a hyperlink or geolocation value. Microsoft could change or remove
+this header. With the header, a single lookup or person ID is sent as text
+(which the Graph API requires).</p>
+    </div>
     <div class="section level2">
     <h2 id="single-item-functions">Single item functions<a class="anchor" aria-label="anchor" href="#single-item-functions"></a></h2>
 

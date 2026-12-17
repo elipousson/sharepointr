@@ -437,16 +437,18 @@ details:</p><ul><li><p>personOrGroupColumn: <a href="https://learn.microsoft.com
 <li><p>choiceColumn: <a href="https://learn.microsoft.com/en-us/graph/api/resources/choicecolumn?view=graph-rest-1.0#properties" class="external-link">https://learn.microsoft.com/en-us/graph/api/resources/choicecolumn?view=graph-rest-1.0#properties</a></p></li>
 <li><p>numberColumn: <a href="https://learn.microsoft.com/en-us/graph/api/resources/numbercolumn?view=graph-rest-1.0#properties" class="external-link">https://learn.microsoft.com/en-us/graph/api/resources/numbercolumn?view=graph-rest-1.0#properties</a></p></li>
 <li><p>dateTimeColumn: <a href="https://learn.microsoft.com/en-us/graph/api/resources/datetimecolumn?view=graph-rest-1.0" class="external-link">https://learn.microsoft.com/en-us/graph/api/resources/datetimecolumn?view=graph-rest-1.0</a></p></li>
-</ul><p>Column types the Graph API can't create</p>
-<p>As of October 2026, the Graph API returns an "Invalid request" error when
-creating a list column with the hyperlinkOrPicture, thumbnail, geolocation,
-or term column types. <code>create_hyperlink_column()</code>,
-<code>create_picture_column()</code>, <code>create_thumbnail_column()</code>,
-<code>create_geolocation_column()</code>, and <code>create_term_column()</code> still create
-valid definitions, but <code><a href="create_sp_list_column.html">create_sp_list_column()</a></code> can't use them. The Graph
-API also doesn't return the column type for hyperlinkOrPicture, thumbnail,
-or term columns when reading list columns.</p>
-<p>Term columns also need a term set, which isn't supported.</p>
+</ul><p>Hyperlink, picture, thumbnail, geolocation, and term columns</p>
+<p>The Graph API only creates hyperlinkOrPicture, thumbnail, geolocation, and
+term columns with an undocumented <code>Prefer: apiversion=2.1</code> request header,
+so <code><a href="create_sp_list.html">create_sp_list()</a></code> and <code><a href="create_sp_list_column.html">create_sp_list_column()</a></code> send that header for
+these column types. Microsoft could change or remove this header.</p>
+<p>The Graph API ignores <code>isPicture</code> when it creates a column, so a picture
+column (from <code>create_picture_column()</code>) is created as a hyperlink column and
+then changed to a picture column with the SharePoint REST API. This needs a
+delegated login: with app credentials, the column is left as a hyperlink
+column (with a warning).</p>
+<p>Term columns also need a term set, which isn't supported, so a new term
+column can't be used until a term set is selected in SharePoint.</p>
     </div>
 
     <div class="section level2">

@@ -92,7 +92,8 @@ YAML file.</p></li>
 <span>  keep_defaults <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  read_only <span class="op">=</span> <span class="st">"stable"</span>,</span>
 <span>  include_views <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  include_folders <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  include_folders <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  rest_types <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">write_sp_list_yaml</span><span class="op">(</span></span>
@@ -105,6 +106,7 @@ YAML file.</p></li>
 <span>  read_only <span class="op">=</span> <span class="st">"stable"</span>,</span>
 <span>  include_views <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  include_folders <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  rest_types <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  doc_start <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -167,6 +169,19 @@ REST API, which requires a delegated (user) login. See
 Defaults to <code>FALSE</code>. Folders are listed recursively, which takes one
 request for each folder. Only the deepest folders of each path are
 included.</p></dd>
+
+
+<dt id="arg-rest-types">rest_types<a class="anchor" aria-label="anchor" href="#arg-rest-types"></a></dt>
+<dd><p>If <code>TRUE</code> (default), use the SharePoint REST API to get
+the column type of hyperlink, picture, thumbnail, and term columns if the
+Graph API doesn't return it. The Graph API only returns these types for a
+request with the undocumented <code>Prefer: apiversion=2.1</code> header, which is
+tried first. The SharePoint REST API is a fallback in case the header
+stops working: it requires a delegated (user) login, and if it fails
+(e.g. with app credentials), these columns are left out with a warning.
+Both requests are only made if the list has a column without a type.
+Columns with a SharePoint type that has no Graph column type (e.g. the
+calendar columns of an Events list) are always left out.</p></dd>
 
 
 <dt id="arg-merge">merge<a class="anchor" aria-label="anchor" href="#arg-merge"></a></dt>

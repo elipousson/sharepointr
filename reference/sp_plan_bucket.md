@@ -22,7 +22,10 @@ list_sp_plan_buckets(
 - plan_title, plan_id:
 
   Planner title or ID. Exactly one of the two arguments must be
-  supplied.
+  supplied. Either can also be a Planner URL (e.g.
+  `"https://planner.cloud.microsoft/ui/web/plan/{plan id}/view/board"`),
+  which is used for the plan ID. A Planner URL doesn't include the site,
+  so `site` or `site_url` is still required.
 
 - ...:
 

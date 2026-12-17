@@ -4,6 +4,55 @@
 
 ### Added
 
+- [`upload_sp_list_image()`](https://elipousson.github.io/sharepointr/reference/upload_sp_list_image.md)
+  uploads an image to the folder SharePoint uses for list images
+  (`SiteAssets/Lists/{list id}`) and returns the value to write to an
+  image (thumbnail) or picture column with
+  [`create_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md)
+  or
+  [`update_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_items.md).
+  (2026-12-16)
+- [`sync_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md)
+  can change a hyperlink column to a picture column (or back) with the
+  SharePoint REST API. (2026-12-16)
+- [`create_sp_list()`](https://elipousson.github.io/sharepointr/reference/create_sp_list.md),
+  [`create_sp_list_column()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_column.md),
+  and
+  [`sync_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md)
+  can create hyperlink, picture, thumbnail, geolocation, and term
+  columns, and the list item functions can write hyperlink and
+  geolocation values. The Graph API only allows these with an
+  undocumented `Prefer: apiversion=2.1` request header, so it is sent
+  for these requests (and only these requests, since it changes how
+  other values are read). Picture columns are created as hyperlink
+  columns and then changed with the SharePoint REST API (which needs a
+  delegated login), and term columns are added after a new list is
+  created. Hyperlink values are lists with `Url` and `Description`;
+  geolocation values are lists with `latitude` and `longitude` or
+  well-known text points (e.g. from an `sf` point column with
+  `coerce = "geometry"`). Values read with
+  [`list_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)
+  can be written back. (2026-12-16)
+- [`get_sp_list_definition()`](https://elipousson.github.io/sharepointr/reference/sp_list_definition.md),
+  [`write_sp_list_yaml()`](https://elipousson.github.io/sharepointr/reference/sp_list_definition.md),
+  [`compare_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md),
+  and
+  [`sync_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md)
+  now get the column type of hyperlink, picture, thumbnail, and term
+  columns, which the Graph API only returns for a request with the
+  undocumented `Prefer: apiversion=2.1` header. If the list has a column
+  without a type, the columns are read again with the header, which
+  works with delegated and app logins. If that doesn’t return a type,
+  the SharePoint REST API is used as a fallback (delegated logins only;
+  skip it with the new `rest_types = FALSE` argument). These columns are
+  now included in list definitions and compared like other columns, but
+  changes to their column type properties are blocked (except
+  `hyperlinkOrPicture.isPicture`, see above). If no type can be read,
+  there’s a warning (once for each site for the REST API) and the
+  columns are left out of definitions and never deleted.
+  `write_sp_list_yaml(merge = TRUE)` now keeps a column from the
+  existing file only if it may still be in the list, so columns deleted
+  from the list are dropped from the file. (2026-12-16)
 - Add
   [`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
   [`restore_sp_recycle_bin_items()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
@@ -567,6 +616,55 @@
   (2026-10-13)
 
 ### Fixes
+
+- [`list_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)
+  now returns the IDs of multiple value lookup and person columns in
+  `"{name}LookupId"`. The Graph API only returns them in the `"{name}"`
+  field, so `"{name}LookupId"` was always empty and the IDs couldn’t be
+  written back. With `select_type = "editable"` or `"external"`, single
+  value lookup and person columns now return IDs (they returned `NA`,
+  with the display value in an extra `"{name}"` column). (2026-12-16)
+
+- [`get_sp_plan()`](https://elipousson.github.io/sharepointr/reference/sp_plan.md)
+  now gets the plan ID from a Planner URL supplied as `plan_title` or
+  `plan_id`, including current `planner.cloud.microsoft` URLs (board,
+  share, and guest access links) and former `tasks.office.com` URLs.
+  Before, a URL was used as the site URL and then looked up as the plan
+  title, which never matched. `site` or `site_url` is still required.
+  [`get_sp_task()`](https://elipousson.github.io/sharepointr/reference/sp_tasks.md)
+  accepts a Planner task URL as `task_id` (which also gives the plan
+  ID), and
+  [`sp_url_parse()`](https://elipousson.github.io/sharepointr/reference/sp_url_parse.md)
+  parses Planner URLs into `plan_id`, `task_id`, `group_id`, and
+  `tenant_id`. (2026-12-16)
+
+- SharePoint REST API tokens (used for views, the recycle bin, and some
+  column changes) are now cached for each login instead of each
+  SharePoint host. Before, after a SharePoint REST API request with a
+  delegated login, a request with a different login (e.g. app
+  credentials or another user) to the same host could reuse the first
+  login’s token for up to an hour. (2026-12-16)
+
+- [`list_sp_recycle_bin()`](https://elipousson.github.io/sharepointr/reference/sp_recycle_bin.md),
+  `delete_sp_item(permanent = TRUE)`, and the list view functions now
+  build SharePoint REST API query strings with a new internal helper
+  that encodes every value. Before, a file, folder, or view name that
+  contained text like `%20` was sent unencoded and didn’t match. The
+  internal `sp_web_rest_request()` and `sp_list_rest_request()` gain a
+  `query` argument, so a query such as `$filter=Hidden eq false` no
+  longer fails with “Malformed input to a URL function”. (2026-12-16)
+
+- [`compare_sp_list()`](https://elipousson.github.io/sharepointr/reference/compare_sp_list.md)
+  no longer plans to delete a hyperlink, picture, thumbnail, or term
+  column that isn’t in the definitions. The Graph API doesn’t return the
+  type of these columns, so
+  [`write_sp_list_yaml()`](https://elipousson.github.io/sharepointr/reference/sp_list_definition.md)
+  leaves them out of a definition, and `sync_sp_list(delete = TRUE)`
+  deleted them (and their values) when it synced that definition.
+  They’re now returned with `action = "blocked"` and a note. Add the
+  column to the definitions to compare it, or delete it with
+  [`delete_sp_list_column()`](https://elipousson.github.io/sharepointr/reference/create_sp_list_column.md).
+  (2026-12-16)
 
 - Fix `sp_dir_info(info = "all", recurse = TRUE)` failing with “Can’t
   combine `..1$folder` \<data.frame\> and `..3$folder` ” when the

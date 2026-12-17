@@ -78,7 +78,11 @@ method.</p>
 
 <dl><dt id="arg-task-title-task-id">task_title, task_id<a class="anchor" aria-label="anchor" href="#arg-task-title-task-id"></a></dt>
 <dd><p>Planner task title and id. Exactly one of
-<code>task_title</code> and <code>task_id</code> must be supplied.</p></dd>
+<code>task_title</code> and <code>task_id</code> must be supplied. <code>task_id</code> can also be a
+Planner task URL (e.g.
+<code>"https://planner.cloud.microsoft/ui/web/v1/plan/{plan id}/view/board/task/{task id}"</code>),
+which is also used for the plan ID if <code>plan</code>, <code>plan_title</code>, and <code>plan_id</code>
+aren't supplied.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -87,7 +91,10 @@ method.</p>
 
 <dt id="arg-plan-title-plan-id">plan_title, plan_id<a class="anchor" aria-label="anchor" href="#arg-plan-title-plan-id"></a></dt>
 <dd><p>Planner title or ID. Exactly one of the two
-arguments must be supplied.</p></dd>
+arguments must be supplied. Either can also be a Planner URL (e.g.
+<code>"https://planner.cloud.microsoft/ui/web/plan/{plan id}/view/board"</code>),
+which is used for the plan ID. A Planner URL doesn't include the site, so
+<code>site</code> or <code>site_url</code> is still required.</p></dd>
 
 
 <dt id="arg-plan">plan<a class="anchor" aria-label="anchor" href="#arg-plan"></a></dt>

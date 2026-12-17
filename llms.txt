@@ -506,6 +506,8 @@ for the time being.
 - [`upload_sp_item()`](https://elipousson.github.io/sharepointr/reference/upload_sp_item.md)
   [`upload_sp_items()`](https://elipousson.github.io/sharepointr/reference/upload_sp_item.md)
   : Upload a file or folder to a SharePoint Drive
+- [`upload_sp_list_image()`](https://elipousson.github.io/sharepointr/reference/upload_sp_list_image.md)
+  : Upload an image for a list image or picture column
 - [`write_sharepoint()`](https://elipousson.github.io/sharepointr/reference/write_sharepoint.md)
   : Write an object to file and upload file to SharePoint
 

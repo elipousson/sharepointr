@@ -66,7 +66,14 @@ planned changes (<code>dry_run = TRUE</code>) and doesn't delete columns or view
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">compare_sp_list</span><span class="op">(</span><span class="va">definitions</span>, sp_list <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span>, views <span class="op">=</span> <span class="cn">TRUE</span>, folders <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">compare_sp_list</span><span class="op">(</span></span>
+<span>  <span class="va">definitions</span>,</span>
+<span>  sp_list <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  views <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  folders <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  rest_types <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">sync_sp_list</span><span class="op">(</span></span>
 <span>  <span class="va">definitions</span>,</span>
@@ -76,7 +83,8 @@ planned changes (<code>dry_run = TRUE</code>) and doesn't delete columns or view
 <span>  delete <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  allow_data_loss <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  views <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  folders <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  folders <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  rest_types <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -116,6 +124,17 @@ compared).</p></dd>
 <dt id="arg-folders">folders<a class="anchor" aria-label="anchor" href="#arg-folders"></a></dt>
 <dd><p>If <code>TRUE</code> (default), compare folders if the definition has a
 <code>folders</code> element. If <code>FALSE</code>, folders are skipped.</p></dd>
+
+
+<dt id="arg-rest-types">rest_types<a class="anchor" aria-label="anchor" href="#arg-rest-types"></a></dt>
+<dd><p>If <code>TRUE</code> (default), use the SharePoint REST API to get
+the column type of hyperlink, picture, thumbnail, and term columns if the
+Graph API request with the <code>Prefer: apiversion=2.1</code> header doesn't return
+it. The requests are only made if a declared column or a column that may
+be deleted has no type. The SharePoint REST API requires a delegated
+(user) login. If it fails (e.g. with app credentials), a warning is given
+once for each site and these columns are unverified (if declared) or
+blocked (if not). Ignored if <code>sp_list</code> is a list of column metadata.</p></dd>
 
 
 <dt id="arg-dry-run">dry_run<a class="anchor" aria-label="anchor" href="#arg-dry-run"></a></dt>
@@ -164,19 +183,36 @@ text column. A property missing from a definition isn't changed.</p>
 library (e.g. <code>FileLeafRef</code> or <code>_ExtendedDescription</code>) are also excluded
 unless they're included in the definitions. Columns in the list that aren't in
 the definitions are returned with <code>action = "delete"</code>.</p>
+<p>The Graph API only returns the column type for hyperlink, picture,
+thumbnail, and term columns for a request with the undocumented <code>Prefer: apiversion=2.1</code> header. If the list has one of these columns, the column
+types are read with one more Graph request with the header, or, if that
+doesn't return them, one SharePoint REST API request (see <code>rest_types</code>).
+These columns are compared like other columns, but changes to their column
+type properties (e.g. <code>hyperlinkOrPicture.isPicture</code>) are blocked. If the
+type was read with the SharePoint REST API, <code>term.showFullyQualifiedName</code>
+can't be read so it is unverified.</p>
+<p>A column without a type that isn't in the definitions is returned with
+<code>action = "blocked"</code> instead of <code>"delete"</code>, so <code>sync_sp_list()</code> never
+deletes it (deleting a column also deletes its values). This happens if the
+SharePoint REST API request fails or <code>rest_types = FALSE</code>, and for
+SharePoint column types that have no Graph API column type (e.g. the
+calendar columns of an Events list). Delete these columns with
+<code><a href="create_sp_list_column.html">delete_sp_list_column()</a></code>.</p>
 <p>Each change has one of these actions:</p><ul><li><p><code>"add"</code>: the column or view isn't in the list.</p></li>
 <li><p><code>"update"</code>: a property is different.</p></li>
 <li><p><code>"delete"</code>: the column or view isn't in the definitions.</p></li>
 <li><p><code>"blocked"</code>: the change can't be made. This includes changing the column
 type (e.g. text to number), changing a lookup column's source list,
-adding a column type the Graph API can't create, adding a list column
+adding a list column
 with a name longer than 32 characters (which SharePoint would cut),
-changing the list template, and removing the default view without
-setting another default view.</p></li>
+changing the list template, removing the default view without
+setting another default view, and deleting a column that isn't in the
+definitions when the Graph API doesn't return its column type (see
+below).</p></li>
 <li><p><code>"unverified"</code>: the current value can't be read with the Graph API. This
-includes <code>validation</code> (which <code>sync_sp_list()</code> applies every time) and
-columns where the Graph API doesn't return the column type (hyperlink,
-picture, thumbnail, and term columns).</p></li>
+includes <code>validation</code> (which <code>sync_sp_list()</code> applies every time) and the
+type of hyperlink, picture, thumbnail, and term columns if it can't be
+read (see below).</p></li>
 </ul><p>A column's internal name can't be changed. A renamed column is returned as
 a column to add and a column to delete.</p>
 <p>If <code>sp_list</code> is a <code>ms_list</code> object and <code>definitions</code> is a list definition,
@@ -211,6 +247,8 @@ characters, so it is skipped unless <code>allow_data_loss = TRUE</code>.</p></li
 choice keeps existing values. Switching to a single choice may drop
 values from items with more than one choice, so it is skipped unless
 <code>allow_data_loss = TRUE</code>.</p></li>
+<li><p><code>hyperlinkOrPicture.isPicture</code>: switching between a hyperlink and a
+picture column keeps existing values.</p></li>
 <li><p><code>validation</code>: the Graph API can't create or update column validation.</p></li>
 <li><p>All view changes.</p></li>
 </ul><p>The SharePoint REST API requires a delegated (user) login with a refresh

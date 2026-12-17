@@ -35,7 +35,8 @@ get_sp_list_definition(
   keep_defaults = FALSE,
   read_only = "stable",
   include_views = FALSE,
-  include_folders = FALSE
+  include_folders = FALSE,
+  rest_types = TRUE
 )
 
 write_sp_list_yaml(
@@ -48,6 +49,7 @@ write_sp_list_yaml(
   read_only = "stable",
   include_views = FALSE,
   include_folders = FALSE,
+  rest_types = TRUE,
   doc_start = NULL
 )
 ```
@@ -111,6 +113,19 @@ write_sp_list_yaml(
   If `TRUE`, include the folders of a document library. Defaults to
   `FALSE`. Folders are listed recursively, which takes one request for
   each folder. Only the deepest folders of each path are included.
+
+- rest_types:
+
+  If `TRUE` (default), use the SharePoint REST API to get the column
+  type of hyperlink, picture, thumbnail, and term columns if the Graph
+  API doesn't return it. The Graph API only returns these types for a
+  request with the undocumented `Prefer: apiversion=2.1` header, which
+  is tried first. The SharePoint REST API is a fallback in case the
+  header stops working: it requires a delegated (user) login, and if it
+  fails (e.g. with app credentials), these columns are left out with a
+  warning. Both requests are only made if the list has a column without
+  a type. Columns with a SharePoint type that has no Graph column type
+  (e.g. the calendar columns of an Events list) are always left out.
 
 - merge:
 

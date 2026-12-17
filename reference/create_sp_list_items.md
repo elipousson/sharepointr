@@ -173,7 +173,8 @@ update_sp_list_item(
 
   - `"geometry"`: do everything in `"basic"` and convert `sf` geometry
     columns to well-known text (WKT) with
-    [`sf::st_as_text()`](https://r-spatial.github.io/sf/reference/st_as_text.html).
+    [`sf::st_as_text()`](https://r-spatial.github.io/sf/reference/st_as_text.html)
+    for a text column or (for points) a geolocation column.
 
   Coercion changes types but doesn't check values. Use `validate` to
   check values. See the section on single item functions for the cost of
@@ -305,6 +306,33 @@ the fields names in the supplied list includes a few options:
 
 - If `unmatched_fields = "error"` and any names in data do not match
   fields, the function errors.
+
+Hyperlink, picture, and geolocation values
+
+- A hyperlink or picture value is a list with a `Url` and an optional
+  `Description` element, e.g.
+  `list(Url = "https://example.com/", Description = "Example")`. A URL
+  alone (as text) isn't accepted. In a data frame, use a list-column or
+  a data frame column with `Url` and `Description` columns (the format
+  returned by
+  [`list_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md)).
+
+- A geolocation value is a list with `latitude` and `longitude` elements
+  (the format returned by
+  [`list_sp_list_items()`](https://elipousson.github.io/sharepointr/reference/sp_list_item.md))
+  or well-known text for a point with longitude first, e.g.
+  `"POINT (-76.6108 39.2908)"`. With `coerce = "geometry"`, an `sf`
+  point column is converted to well-known text. Coordinates must be
+  longitude and latitude (e.g. EPSG:4326) so transform the data first
+  with
+  [`sf::st_transform()`](https://r-spatial.github.io/sf/reference/st_transform.html)
+  if needed.
+
+The Graph API only accepts these values with an undocumented
+`Prefer: apiversion=2.1` request header, so the header is sent for any
+request that includes a hyperlink or geolocation value. Microsoft could
+change or remove this header. With the header, a single lookup or person
+ID is sent as text (which the Graph API requires).
 
 ## Single item functions
 

@@ -157,14 +157,22 @@ definitions, after values are coerced. One of:
 \item \code{"error"}: error before any items are sent.
 }
 
-Values are checked for text longer than the column \code{maxLength}, numbers
-outside the column minimum and maximum, choices that aren't in a choice
-column (unless the column allows text entry), and missing values in required
-columns that have no default value. Missing required values are checked
+Values are checked for single line of text values over 255 characters,
+text longer than the column \code{maxLength}, numbers outside the column
+minimum and maximum, choices that aren't in a choice column (unless the
+column allows text entry), and missing values in required columns that
+have no default value. Text length is counted like SharePoint counts it
+(most emoji count as 2 characters). Missing required values are checked
 for new items and for updates that replace values with \code{NA} (\code{na_fields = "replace"}), since other fields are left unchanged. Values that don't
-match are reported together (up to 10). Missing required values are always
-a warning (even with \code{validate = "error"}) since SharePoint creates items
-without them. Field names are checked with \code{unmatched_fields}.}
+match are reported together (up to 10). Field names are checked with
+\code{unmatched_fields}.
+
+SharePoint rejects a single line of text value over 255 characters (and
+the request fails), so this is an error with \code{validate = "error"}. The
+other values are always a warning (even with \code{validate = "error"})
+because SharePoint stores them: the column rules are only enforced by
+SharePoint forms, so the item can't be saved in a form until the value is
+fixed.}
 
 \item{create_list}{If \code{TRUE} and \code{list_name} is supplied, a new list is
 created using \code{\link[=data_as_column_definition_list]{data_as_column_definition_list()}} to set the column

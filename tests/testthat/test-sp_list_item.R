@@ -1648,27 +1648,52 @@ test_that("check_sp_list_values() reports values that don't match the list", {
     data
   )
 
-  expect_snapshot(
-    check_sp_list_values(data, specs, validate = "error"),
-    error = TRUE
-  )
   expect_warning(
     check_sp_list_values(data, specs, validate = "warn"),
     "4 values in `data` don't match"
   )
+  # SharePoint accepts these values, so they are a warning even with
+  # validate = "error"
+  expect_snapshot(check_sp_list_values(data, specs, validate = "error"))
 
   # Records and a single record use the same checks
   records <- list(
     list(Title = "ok", Status = "A"),
     list(Title = "toolong", Status = c("A", "C"))
   )
-  expect_error(
+  expect_warning(
     check_sp_list_values(records, specs, "error", labels = c("a", "b")),
     "b, Title"
   )
-  expect_error(
+  expect_warning(
     check_sp_list_values(list(Title = "ok", Count = -1), specs, "error"),
     "-1 is outside 0 to 10"
+  )
+
+  # SharePoint rejects a single line of text value over 255 characters
+  # (counted in UTF-16 code units, so an emoji counts as 2)
+  expect_snapshot(
+    check_sp_list_values(
+      list(
+        list(Notes = strrep("x", 256)),
+        list(Notes = strrep("\U0001F600", 128))
+      ),
+      specs,
+      "error"
+    ),
+    error = TRUE
+  )
+  expect_no_condition(
+    check_sp_list_values(
+      list(Title = "ok", Notes = strrep("\U0001F600", 127)),
+      specs,
+      "error"
+    )
+  )
+  # A value over the limit is reported once (not also as over maxLength)
+  expect_warning(
+    check_sp_list_values(list(Title = strrep("x", 300)), specs, "warn"),
+    "1 value in `data` doesn't match"
   )
 
   # Free text, read-only, and defaulted columns aren't checked
@@ -1694,9 +1719,13 @@ test_that("check_sp_list_values() checks required values for create and update",
     "a value is required"
   )
 
-  # Other values are still an error (after the warning)
+  # Values SharePoint rejects are still an error (after the warnings)
   expect_snapshot(
-    check_sp_list_values(list(Status = "C"), specs, "error"),
+    check_sp_list_values(
+      list(Status = "C", Notes = strrep("x", 300)),
+      specs,
+      "error"
+    ),
     error = TRUE
   )
 
@@ -1887,4 +1916,120 @@ test_that("fill_multi_lookup_ids() fills IDs from multiple value lookup records"
     fill_multi_lookup_ids(items)$OwnersLookupId,
     list(9L, NULL, NULL)
   )
+})
+
+test_that("sp_text_length() counts UTF-16 code units", {
+  expect_identical(
+    sp_text_length(c("abc", "\u00e9\u00e9", "\U0001F600", NA, "")),
+    c(3L, 2L, 2L, NA, 0L)
+  )
+})
+
+test_that("sp_list_col_specs() sets a text limit for single line text columns", {
+  specs <- sp_list_col_specs(list(
+    list(name = "Short", text = list(maxLength = 5)),
+    list(name = "Long", text = list(allowMultipleLines = TRUE)),
+    list(name = "Pick", choice = list(choices = "A"))
+  ))
+
+  expect_identical(specs$Short$text_limit, 255L)
+  expect_null(specs$Long$text_limit)
+  expect_null(specs$Pick$text_limit)
+})
+
+test_that("coerce_sp_list_values() writes lookup and person columns as IDs", {
+  specs <- sp_list_col_specs(coerce_test_metadata)
+  rlang::reset_message_verbosity("sharepointr-lookup-rename-Owner")
+
+  expect_message(
+    coerced <- coerce_sp_list_values(
+      data.frame(Title = "A", Owner = "12"),
+      specs = specs
+    ),
+    "Using `OwnerLookupId` for `Owner`"
+  )
+  expect_identical(names(coerced), c("Title", "OwnerLookupId"))
+  expect_identical(coerced$OwnerLookupId, 12L)
+
+  # A single record, without a second message in the same session
+  expect_no_message(
+    record <- coerce_sp_list_values(list(Owner = 5), specs = specs)
+  )
+  expect_identical(record, list(OwnerLookupId = 5L))
+
+  # Nothing is renamed if the LookupId field is supplied or coerce = "asis"
+  both <- list(Owner = "Name", OwnerLookupId = 5L)
+  expect_named(coerce_sp_list_values(both, specs = specs), names(both))
+  expect_identical(
+    coerce_sp_list_values(list(Owner = 5), specs = specs, coerce = "asis"),
+    list(Owner = 5)
+  )
+})
+
+test_that("validate = 'error' stops the list item functions before sending", {
+  requests <- local_fake_item_list()
+  too_long <- strrep("x", 300)
+
+  for (batch in c(TRUE, FALSE)) {
+    # A data frame and a list of records
+    expect_error(
+      create_sp_list_items(
+        data.frame(Title = c("ok", too_long)),
+        sp_list = requests$sp_list,
+        validate = "error",
+        .batch = batch
+      ),
+      "Row 2, Title: 300 characters"
+    )
+    expect_error(
+      create_sp_list_items(
+        list(list(Title = "ok"), list(Title = too_long)),
+        sp_list = requests$sp_list,
+        validate = "error",
+        .batch = batch
+      ),
+      "Row 2, Title"
+    )
+    expect_error(
+      update_sp_list_items(
+        list(list(id = "1", Title = "ok"), list(id = "2", Title = too_long)),
+        sp_list = requests$sp_list,
+        validate = "error",
+        .batch = batch
+      ),
+      "Item 2, Title"
+    )
+  }
+
+  expect_error(
+    update_sp_list_item(
+      .data = list(id = "1", Title = too_long),
+      sp_list = requests$sp_list,
+      validate = "error"
+    ),
+    "SharePoint rejects more than 255"
+  )
+  expect_error(
+    create_sp_list_item(
+      .sp_list = requests$sp_list,
+      .fields = list(Title = too_long),
+      .validate = "error"
+    ),
+    "SharePoint rejects more than 255"
+  )
+
+  expect_identical(requests$creates, list())
+  expect_identical(requests$updates, list())
+
+  # Values SharePoint accepts are sent with a warning
+  requests$col_metadata[[2]]$choice$choices <- list("A", "B")
+  expect_warning(
+    create_sp_list_items(
+      list(list(Title = "ok", Choices = "Not a choice")),
+      sp_list = requests$sp_list,
+      validate = "error"
+    ),
+    "is not a choice"
+  )
+  expect_length(requests$creates, 1)
 })

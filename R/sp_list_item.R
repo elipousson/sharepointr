@@ -667,15 +667,23 @@ get_sp_list_item <- function(
 #'   - `"warn"`: warn and send the items.
 #'   - `"error"`: error before any items are sent.
 #'
-#'   Values are checked for text longer than the column `maxLength`, numbers
-#'   outside the column minimum and maximum, choices that aren't in a choice
-#'   column (unless the column allows text entry), and missing values in required
-#'   columns that have no default value. Missing required values are checked
+#'   Values are checked for single line of text values over 255 characters,
+#'   text longer than the column `maxLength`, numbers outside the column
+#'   minimum and maximum, choices that aren't in a choice column (unless the
+#'   column allows text entry), and missing values in required columns that
+#'   have no default value. Text length is counted like SharePoint counts it
+#'   (most emoji count as 2 characters). Missing required values are checked
 #'   for new items and for updates that replace values with `NA` (`na_fields =
 #'   "replace"`), since other fields are left unchanged. Values that don't
-#'   match are reported together (up to 10). Missing required values are always
-#'   a warning (even with `validate = "error"`) since SharePoint creates items
-#'   without them. Field names are checked with `unmatched_fields`.
+#'   match are reported together (up to 10). Field names are checked with
+#'   `unmatched_fields`.
+#'
+#'   SharePoint rejects a single line of text value over 255 characters (and
+#'   the request fails), so this is an error with `validate = "error"`. The
+#'   other values are always a warning (even with `validate = "error"`)
+#'   because SharePoint stores them: the column rules are only enforced by
+#'   SharePoint forms, so the item can't be saved in a form until the value is
+#'   fixed.
 #' @section Single item functions:
 #'
 #' [create_sp_list_items()] and [update_sp_list_items()] get the list column
@@ -2278,6 +2286,8 @@ coerce_sp_list_values <- function(
     data <- sfc_cols_as_wkt(data)
   }
 
+  data <- rename_sp_lookup_fields(data, specs)
+
   kinds <- purrr::map_chr(specs[names(specs) %in% names(data)], "kind")
   kinds <- kinds[!is.na(kinds)]
   nm <- names(kinds)
@@ -2392,6 +2402,8 @@ is_coerce_failure <- function(x) inherits(x, "coerce_failure")
 #' - `max_length`, `min`, `max`, and `choices` are `NULL` if the column
 #'   doesn't have the limit (`choices` is also `NULL` if the column allows
 #'   text entry).
+#' - `text_limit` is `sp_text_limit` (255) for a single line of text column
+#'   and `NULL` otherwise. SharePoint rejects longer values.
 #' @inheritParams create_sp_list_items
 #' @returns A named list with one list element per list column.
 #' @noRd
@@ -2423,6 +2435,11 @@ sp_list_col_specs <- function(col_metadata = NULL, sp_list = NULL) {
           is_true(x[["required"]]) &&
           is.null(x[["defaultValue"]]),
         max_length = x[["text"]][["maxLength"]],
+        text_limit = if (
+          has_name(x, "text") && !is_true(x[["text"]][["allowMultipleLines"]])
+        ) {
+          sp_text_limit
+        },
         min = x[["number"]][["minimum"]],
         max = x[["number"]][["maximum"]],
         choices = if (!is_true(x[["choice"]][["allowTextEntry"]])) {
@@ -2510,18 +2527,18 @@ check_sp_list_values <- function(
     return(invisible(data))
   }
 
-  # SharePoint creates items without values for required columns so these are
-  # always a warning
-  is_required <- hits[["rule"]] == "required"
+  # SharePoint accepts values that break the other rules (tested in December
+  # 2026), so only values SharePoint rejects are an error
+  is_rejected <- hits[["rule"]] %in% sp_rejected_value_rules
 
   report_sp_list_value_hits(
-    hits[is_required, ],
+    hits[!is_rejected, ],
     labels,
     level = "warn",
     call = call
   )
   report_sp_list_value_hits(
-    hits[!is_required, ],
+    hits[is_rejected, ],
     labels,
     level = "error",
     call = call
@@ -2626,23 +2643,43 @@ sp_list_col_hits <- function(
     )
   }
 
-  if (!is.null(spec[["max_length"]])) {
+  if (!is.null(spec[["max_length"]]) || !is.null(spec[["text_limit"]])) {
     len <- purrr::map_int(
       values,
       \(x) {
         if (is.character(x) && !all(is.na(x))) {
-          max(nchar(x), na.rm = TRUE)
+          max(sp_text_length(x), na.rm = TRUE)
         } else {
           0L
         }
       }
     )
 
+    # A value over the text limit is only reported once (as text_limit)
+    over_limit <- if (!is.null(spec[["text_limit"]])) {
+      len > spec[["text_limit"]]
+    } else {
+      rep(FALSE, length(len))
+    }
+
     add_hits(
-      len > spec[["max_length"]],
-      paste0(len, " characters (maximum ", spec[["max_length"]], ")"),
-      "max_length"
+      over_limit,
+      paste0(
+        len,
+        " characters (SharePoint rejects more than ",
+        spec[["text_limit"]],
+        ")"
+      ),
+      "text_limit"
     )
+
+    if (!is.null(spec[["max_length"]])) {
+      add_hits(
+        len > spec[["max_length"]] & !over_limit,
+        paste0(len, " characters (maximum ", spec[["max_length"]], ")"),
+        "max_length"
+      )
+    }
   }
 
   if (!is.null(spec[["min"]]) || !is.null(spec[["max"]])) {
@@ -3232,4 +3269,98 @@ lookup_record_ids <- function(x) {
   }
 
   as.integer(purrr::map_dbl(x, \(r) as.numeric(r[["LookupId"]])))
+}
+
+#' The maximum length of a single line of text value
+#'
+#' SharePoint rejects a longer value ("Invalid request") whatever the column
+#' `maxLength`. Length is counted in UTF-16 code units (see
+#' `sp_text_length()`).
+#' @noRd
+sp_text_limit <- 255L
+
+#' Rules for values that SharePoint rejects
+#'
+#' Tested in December 2026 with `dev/test-validate-rules.R`: the Graph API
+#' accepts and stores text longer than the column `maxLength` (up to
+#' `sp_text_limit`), numbers outside the column range or with more decimal
+#' places than the column shows, values that aren't a choice (including a
+#' choice with different case), and missing values in required columns.
+#' SharePoint forms enforce these rules when an item is edited.
+#' @noRd
+sp_rejected_value_rules <- c("text_limit")
+
+#' Count the length of text the way SharePoint does
+#'
+#' SharePoint counts UTF-16 code units, so a character outside the Basic
+#' Multilingual Plane (e.g. most emoji) counts as 2.
+#' @returns An integer vector with the length of each element of `x` (`NA` for
+#'   `NA`).
+#' @noRd
+sp_text_length <- function(x) {
+  purrr::map_int(
+    as.character(x),
+    \(value) {
+      if (is.na(value)) {
+        return(NA_integer_)
+      }
+
+      code_points <- utf8ToInt(enc2utf8(value))
+      length(code_points) + sum(code_points > 0xFFFF)
+    }
+  )
+}
+
+#' Use the LookupId field name for lookup and person columns
+#'
+#' The Graph API ignores a value for a lookup or person column sent with the
+#' column name (e.g. `Owner`) without an error. The ID must be sent as
+#' `"{name}LookupId"` (e.g. `OwnerLookupId`). This renames a field with the
+#' name of a lookup or person column if the data doesn't already have the
+#' `"{name}LookupId"` field, and informs once per session for each name.
+#' @param data A data frame or named list of field values.
+#' @param specs Column specifications from `sp_list_col_specs()` (named with
+#'   `"{name}LookupId"` for lookup and person columns).
+#' @returns `data` with renamed fields.
+#' @noRd
+rename_sp_lookup_fields <- function(data, specs) {
+  if (is.null(specs) || is.null(names(data))) {
+    return(data)
+  }
+
+  lookup_nm <- names(specs)[endsWith(names(specs), "LookupId")]
+  base_nm <- sub("LookupId$", "", lookup_nm)
+
+  is_renamed <- base_nm %in%
+    names(data) &
+    !(lookup_nm %in% names(data)) &
+    !(base_nm %in% names(specs))
+
+  if (!any(is_renamed)) {
+    return(data)
+  }
+
+  from <- base_nm[is_renamed]
+  to <- lookup_nm[is_renamed]
+  names(data)[match(from, names(data))] <- to
+
+  rlang::inform(
+    c(
+      "i" = paste0(
+        "Using `",
+        to,
+        "` for `",
+        from,
+        "` (lookup and person values are written as IDs).",
+        collapse = " "
+      )
+    ),
+    .frequency = "once",
+    .frequency_id = paste0(
+      "sharepointr-lookup-rename-",
+      paste(from, collapse = ",")
+    )
+  )
+
+  data
 }

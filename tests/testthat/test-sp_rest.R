@@ -4,7 +4,7 @@ test_that("sp_list_web_url() caches the site web URL by site ID", {
   local_mocked_bindings(
     call_graph_endpoint = function(token, operation, ...) {
       n_calls <<- n_calls + 1
-      list(webUrl = "https://example.sharepoint.com/sites/test")
+      list(webUrl = "https://contoso.sharepoint.com/sites/test")
     },
     .package = "AzureGraph"
   )
@@ -19,11 +19,11 @@ test_that("sp_list_web_url() caches the site web URL by site ID", {
 
   expect_identical(
     sp_list_web_url(sp_list),
-    "https://example.sharepoint.com/sites/test"
+    "https://contoso.sharepoint.com/sites/test"
   )
   expect_identical(
     sp_list_web_url(sp_list),
-    "https://example.sharepoint.com/sites/test"
+    "https://contoso.sharepoint.com/sites/test"
   )
   expect_identical(n_calls, 1)
 })
@@ -82,7 +82,7 @@ test_that("sp_web_rest_request() adds an encoded query to the URL", {
     .package = "httr2"
   )
 
-  web_url <- "https://example.sharepoint.com/sites/test/"
+  web_url <- "https://contoso.sharepoint.com/sites/test/"
   out <- sp_web_rest_request(
     NULL,
     web_url = web_url,
@@ -94,7 +94,7 @@ test_that("sp_web_rest_request() adds an encoded query to the URL", {
   expect_identical(
     requested,
     paste0(
-      "https://example.sharepoint.com/sites/test/_api/web/lists(guid'abc')/",
+      "https://contoso.sharepoint.com/sites/test/_api/web/lists(guid'abc')/",
       "fields?$filter=Hidden%20eq%20false&$select=InternalName"
     )
   )
@@ -279,7 +279,7 @@ test_that("sp_rest_token() caches tokens by login", {
       )
     )
   }
-  host <- "https://example.sharepoint.com"
+  host <- "https://contoso.sharepoint.com"
 
   expect_identical(sp_rest_token(login("user-a"), host), "access-1")
   expect_identical(sp_rest_token(login("user-a"), host), "access-1")

@@ -1,6 +1,6 @@
 test_that("sp_thumbnail_value() builds an image column value", {
   value <- sp_thumbnail_value(
-    web_url = "https://example.sharepoint.com/sites/team/SiteAssets/Lists/list-1/my%20logo.png",
+    web_url = "https://contoso.sharepoint.com/sites/team/SiteAssets/Lists/list-1/my%20logo.png",
     e_tag = "\"{9A6A2E55-A1A0-42A1-8533-48C36F495175},1\"",
     file_name = "my logo.png",
     column_name = "Logo",
@@ -15,7 +15,7 @@ test_that("sp_thumbnail_value() builds an image column value", {
       fileName = "my logo.png",
       nativeFile = set_names(list(), character(0)),
       fieldName = "Logo",
-      serverUrl = "https://example.sharepoint.com",
+      serverUrl = "https://contoso.sharepoint.com",
       fieldId = "col-1",
       serverRelativeUrl = "/sites/team/SiteAssets/Lists/list-1/my logo.png",
       id = "9a6a2e55-a1a0-42a1-8533-48c36f495175"
@@ -44,7 +44,7 @@ test_that("upload_sp_list_image() uploads to the list folder and returns a value
     list(
       properties = list(
         webUrl = paste0(
-          "https://example.sharepoint.com/sites/team/SiteAssets/",
+          "https://contoso.sharepoint.com/sites/team/SiteAssets/",
           path
         ),
         eTag = "\"{9A6A2E55-A1A0-42A1-8533-48C36F495175},1\""
@@ -83,7 +83,7 @@ test_that("upload_sp_list_image() uploads to the list folder and returns a value
   expect_identical(
     photo,
     list(
-      Url = "https://example.sharepoint.com/sites/team/SiteAssets/Lists/list-1/b.png",
+      Url = "https://contoso.sharepoint.com/sites/team/SiteAssets/Lists/list-1/b.png",
       Description = "b.png"
     )
   )

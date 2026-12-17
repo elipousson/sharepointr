@@ -26,7 +26,7 @@ test_that("list_sp_plans works", {
 })
 
 test_that("get_sp_plan() and get_sp_task() use ids from Planner URLs", {
-  plan_id <- "eCf2Z3GuE0K_03VJn9iRMoIAC45e"
+  plan_id <- "AbCdEfGh_IjKlMn-OpQrStUvWx01"
   requested <- list()
 
   fake_plan <- structure(new.env(), class = c("ms_plan", "ms_object"))
@@ -48,11 +48,11 @@ test_that("get_sp_plan() and get_sp_task() use ids from Planner URLs", {
     }
   )
 
-  site_url <- "https://example.sharepoint.com/sites/test"
+  site_url <- "https://contoso.sharepoint.com/sites/test"
   board_url <- paste0(
     "https://planner.cloud.microsoft/ui/web/plan/",
     plan_id,
-    "/view/board?tid=312cb126-c6ae-4fc2-800d-318e679ce6c7"
+    "/view/board?tid=11111111-2222-4333-8444-555555555555"
   )
 
   # A URL as plan_title or plan_id is used for the plan id (not the site)
@@ -68,12 +68,12 @@ test_that("get_sp_plan() and get_sp_task() use ids from Planner URLs", {
   task_url <- paste0(
     "https://planner.cloud.microsoft/ui/web/v1/plan/",
     plan_id,
-    "/view/board/task/jFyT1trEXEONkyrrnMX464IAEoC8"
+    "/view/board/task/TaSk1234_abcdEFGH-ijklMNOP56"
   )
   requested <- list()
   expect_identical(get_sp_task(task_id = task_url, site_url = site_url), "task")
   expect_identical(requested$plan_id, plan_id)
-  expect_identical(requested$task_id, "jFyT1trEXEONkyrrnMX464IAEoC8")
+  expect_identical(requested$task_id, "TaSk1234_abcdEFGH-ijklMNOP56")
 
   expect_error(
     get_sp_plan(site_url, site_url = site_url),

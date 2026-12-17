@@ -25,7 +25,7 @@ mock_drive <- function() {
       token = NULL,
       properties = list(
         id = "drive-1",
-        webUrl = "https://example.sharepoint.com/sites/test/Shared%20Documents"
+        webUrl = "https://contoso.sharepoint.com/sites/test/Shared%20Documents"
       )
     ),
     class = c("ms_drive", "ms_object", "R6")
@@ -35,7 +35,7 @@ mock_drive <- function() {
 test_that("sp_server_path() decodes the URL path", {
   expect_identical(
     sp_server_path(
-      "https://example.sharepoint.com/sites/test/Shared%20Documents"
+      "https://contoso.sharepoint.com/sites/test/Shared%20Documents"
     ),
     "sites/test/Shared Documents"
   )
@@ -57,7 +57,7 @@ test_that("list_sp_recycle_bin() filters on the drive path", {
   requested <- NULL
   local_mocked_bindings(
     sp_drive_site_url = function(...) {
-      "https://example.sharepoint.com/sites/test"
+      "https://contoso.sharepoint.com/sites/test"
     },
     sp_web_rest_request = function(ms_obj, web_url, path, query, ...) {
       requested <<- query
@@ -87,7 +87,7 @@ test_that("list_sp_recycle_bin() uses filter and n", {
   requested <- NULL
   local_mocked_bindings(
     sp_drive_site_url = function(...) {
-      "https://example.sharepoint.com/sites/test"
+      "https://contoso.sharepoint.com/sites/test"
     },
     sp_web_rest_request = function(ms_obj, web_url, path, query, ...) {
       requested <<- query
@@ -110,7 +110,7 @@ test_that("restore and delete send the item IDs", {
   calls <- list()
   local_mocked_bindings(
     sp_drive_site_url = function(...) {
-      "https://example.sharepoint.com/sites/test"
+      "https://contoso.sharepoint.com/sites/test"
     },
     sp_web_rest_request = function(ms_obj, web_url, path, method, body, ...) {
       calls[[length(calls) + 1]] <<- list(path = path, body = body)
@@ -155,7 +155,7 @@ test_that("sp_item_server_path() builds the path from the parent and name", {
   local_mocked_bindings(
     sp_drive_id_info = function(...) {
       list(
-        site_url = "https://example.sharepoint.com/sites/test",
+        site_url = "https://contoso.sharepoint.com/sites/test",
         server_path = "sites/test/Shared Documents"
       )
     }
@@ -189,7 +189,7 @@ test_that("sp_find_recycle_bin_id() returns NULL if there is no match", {
   )
   expect_null(sp_find_recycle_bin_id(
     NULL,
-    "https://example.sharepoint.com",
+    "https://contoso.sharepoint.com",
     "a/b.txt"
   ))
 })

@@ -117,7 +117,7 @@ test_that("read_sp_list_yaml allows read-only list properties and column ids", {
     "displayName: Test",
     "id: list-1",
     "name: TestList",
-    "webUrl: https://example.sharepoint.com/sites/Site/Lists/TestList",
+    "webUrl: https://contoso.sharepoint.com/sites/Site/Lists/TestList",
     "createdDateTime: 2026-01-02T03:04:05Z",
     "parentReference:",
     "  siteId: site-1",
@@ -135,7 +135,7 @@ test_that("read_sp_list_yaml allows read-only list properties and column ids", {
   expect_identical(definition[["columns"]][[1]][["id"]], "column-1")
   expect_identical(
     sp_list_definition_read_only(definition)[["webUrl"]],
-    "https://example.sharepoint.com/sites/Site/Lists/TestList"
+    "https://contoso.sharepoint.com/sites/Site/Lists/TestList"
   )
 
   # Column ids aren't sent to the Graph API

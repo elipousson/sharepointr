@@ -44,7 +44,8 @@
       x blocked Amount type: "number" -> "text" (The column type can't be changed.)
       * add NewFlag (boolean)
       ! delete Status
-      ! delete Link
+      x blocked Link (The Graph API doesn't return the column type. Add it to the
+        definitions or use `delete_sp_list_column()`.)
       ! delete OldColumn
       Set `delete = TRUE` to delete columns and views.
       Dry run: no changes made. Set `dry_run = FALSE` to apply.

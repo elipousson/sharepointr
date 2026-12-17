@@ -100,6 +100,14 @@ library (e.g. \code{FileLeafRef} or \verb{_ExtendedDescription}) are also exclud
 unless they're included in the definitions. Columns in the list that aren't in
 the definitions are returned with \code{action = "delete"}.
 
+The Graph API doesn't return the column type for hyperlink, picture,
+thumbnail, and term columns, so \code{\link[=write_sp_list_yaml]{write_sp_list_yaml()}} leaves them out of a
+definition. If one of these columns isn't in the definitions, it is
+returned with \code{action = "blocked"} instead of \code{"delete"}, so
+\code{\link[=sync_sp_list]{sync_sp_list()}} never deletes it (deleting a column also deletes its
+values). Add the column to the definitions with its column type key to
+compare it, or delete it with \code{\link[=delete_sp_list_column]{delete_sp_list_column()}}.
+
 Each change has one of these actions:
 \itemize{
 \item \code{"add"}: the column or view isn't in the list.
@@ -109,8 +117,10 @@ Each change has one of these actions:
 type (e.g. text to number), changing a lookup column's source list,
 adding a column type the Graph API can't create, adding a list column
 with a name longer than 32 characters (which SharePoint would cut),
-changing the list template, and removing the default view without
-setting another default view.
+changing the list template, removing the default view without
+setting another default view, and deleting a column that isn't in the
+definitions when the Graph API doesn't return its column type (see
+below).
 \item \code{"unverified"}: the current value can't be read with the Graph API. This
 includes \code{validation} (which \code{\link[=sync_sp_list]{sync_sp_list()}} applies every time) and
 columns where the Graph API doesn't return the column type (hyperlink,

@@ -59,9 +59,16 @@ test_that("compare_sp_list returns no changes for matching definitions", {
 
   changes <- compare_sp_list(definitions, sp_list = live_meta)
 
-  # Only the hyperlink column (no type in the definitions) is a delete
+  # The hyperlink column (no type from the Graph API) isn't in the definitions
+  # but is blocked instead of deleted
   expect_identical(changes[["name"]], "Link")
-  expect_identical(changes[["action"]], "delete")
+  expect_identical(changes[["action"]], "blocked")
+  expect_identical(changes[["id"]], "id-link")
+  expect_match(changes[["note"]], "delete_sp_list_column")
+  expect_identical(
+    plan_change_status(changes, delete = TRUE, allow_data_loss = TRUE),
+    "blocked"
+  )
 })
 
 test_that("compare_sp_list finds added, updated, deleted, and blocked columns", {

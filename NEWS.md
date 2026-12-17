@@ -65,6 +65,8 @@
 
 ## Fixes
 
+* `compare_sp_list()` no longer plans to delete a hyperlink, picture, thumbnail, or term column that isn't in the definitions. The Graph API doesn't return the type of these columns, so `write_sp_list_yaml()` leaves them out of a definition, and `sync_sp_list(delete = TRUE)` deleted them (and their values) when it synced that definition. They're now returned with `action = "blocked"` and a note. Add the column to the definitions to compare it, or delete it with `delete_sp_list_column()`. (2026-12-16)
+
 * Fix `sp_dir_info(info = "all", recurse = TRUE)` failing with "Can't combine `..1$folder` <data.frame> and `..3$folder` <list>" when the listing included an empty folder. (2026-11-10)
 * Fix `write_sharepoint()` saving `{officer}` `rxlsx` objects with `readr::write_rds()` and only matching a lowercase ".xlsx" extension for data frames (e.g. `"data.XLSX"` was written as a CSV file). (2026-10-10)
 

@@ -24,6 +24,14 @@
 #' unless they're included in the definitions. Columns in the list that aren't in
 #' the definitions are returned with `action = "delete"`.
 #'
+#' The Graph API doesn't return the column type for hyperlink, picture,
+#' thumbnail, and term columns, so [write_sp_list_yaml()] leaves them out of a
+#' definition. If one of these columns isn't in the definitions, it is
+#' returned with `action = "blocked"` instead of `"delete"`, so
+#' [sync_sp_list()] never deletes it (deleting a column also deletes its
+#' values). Add the column to the definitions with its column type key to
+#' compare it, or delete it with [delete_sp_list_column()].
+#'
 #' Each change has one of these actions:
 #'
 #' - `"add"`: the column or view isn't in the list.
@@ -33,8 +41,10 @@
 #'   type (e.g. text to number), changing a lookup column's source list,
 #'   adding a column type the Graph API can't create, adding a list column
 #'   with a name longer than 32 characters (which SharePoint would cut),
-#'   changing the list template, and removing the default view without
-#'   setting another default view.
+#'   changing the list template, removing the default view without
+#'   setting another default view, and deleting a column that isn't in the
+#'   definitions when the Graph API doesn't return its column type (see
+#'   below).
 #' - `"unverified"`: the current value can't be read with the Graph API. This
 #'   includes `validation` (which [sync_sp_list()] applies every time) and
 #'   columns where the Graph API doesn't return the column type (hyperlink,
@@ -247,12 +257,31 @@ compare_sp_list <- function(
     purrr::map(
       delete_names,
       \(name) {
+        type <- column_type_key(live[[name]])
+
+        # The Graph API doesn't return a type for some columns (e.g.
+        # hyperlink) and write_sp_list_yaml() leaves them out, so a missing
+        # column may not be meant as a delete. Deleting a column also deletes
+        # its values.
+        if (is.null(type)) {
+          return(new_change_row(
+            object = "column",
+            name = name,
+            id = live_ids[[name]],
+            action = "blocked",
+            note = paste(
+              "The Graph API doesn't return the column type.",
+              "Add it to the definitions or use `delete_sp_list_column()`."
+            )
+          ))
+        }
+
         new_change_row(
           object = "column",
           name = name,
           id = live_ids[[name]],
           action = "delete",
-          current = column_type_key(live[[name]])
+          current = type
         )
       }
     )

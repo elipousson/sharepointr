@@ -16,9 +16,9 @@ AzureR_config_delete(
 }
 \arguments{
 \item{path}{Path to configuration directory for AzureR package where the JSON
-file for graph_logins is stored. If \code{NULL}, path is set with the base
-folder for \code{rappdirs::user_cache_dir("AzureR")} (for Windows) or
-\code{rappdirs::user_config_dir("AzureR")} (for non-Windows).}
+file for graph_logins is stored. If \code{NULL}, the directory AzureR uses is
+found: the \code{R_AZURE_DATA_DIR} environment variable if it is set, or
+\code{rappdirs::user_data_dir("AzureR", appauthor = "", roaming = FALSE)}.}
 
 \item{glob}{A wildcard aka globbing pattern (e.g. \verb{*.csv}) passed on to \code{\link[=grep]{grep()}} to filter paths.}
 
@@ -36,7 +36,7 @@ matching \code{glob} in the AzureR configuration directory. For
 file. If a backup was made, its path is the "backup" attribute.
 }
 \description{
-\code{\link[=AzureR_config_ls]{AzureR_config_ls()}} uses \code{\link[rappdirs:user_config_dir]{rappdirs::user_config_dir()}} and \code{\link[fs:dir_ls]{fs::dir_ls()}} to
+\code{\link[=AzureR_config_ls]{AzureR_config_ls()}} uses \code{\link[rappdirs:user_data_dir]{rappdirs::user_data_dir()}} and \code{\link[fs:dir_ls]{fs::dir_ls()}} to
 list files from the AzureR configuration directory. \code{\link[=AzureR_config_delete]{AzureR_config_delete()}}
 uses \code{\link[fs:file_delete]{fs::file_delete()}} to remove the "graph_logins.json" configuration file
 if needed. Use this function with caution but it may be an option to address

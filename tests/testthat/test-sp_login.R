@@ -141,7 +141,9 @@ test_that("a failed refresh deletes the token, so the next login would open a br
 
   expire_fake_graph_login(login)
   # AzureAuth prints the endpoint error with try(); keep it out of the output
-  withr::local_options(try.outFile = file(nullfile(), "w"))
+  sink_con <- file(nullfile(), "w")
+  withr::defer(close(sink_con))
+  withr::local_options(try.outFile = sink_con)
   expect_error(login$token$refresh(), "Unable to refresh token")
 
   # AzureAuth deleted the token file but "graph_logins.json" still lists it

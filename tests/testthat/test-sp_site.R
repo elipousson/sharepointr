@@ -1,4 +1,5 @@
 test_that("get_sp_site() adds a hint for token refresh errors", {
+  local_interactive(TRUE)
   local_mocked_bindings(
     get_sharepoint_site = function(...) stop("Unable to refresh token"),
     .package = "Microsoft365R"

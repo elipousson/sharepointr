@@ -2,10 +2,16 @@
 #' @returns A `ms_team` object.
 #' @noRd
 get_ms_team <- function(
-  ...
+  ...,
+  call = caller_env()
 ) {
-  Microsoft365R::get_team(
-    ...
+  check_ms_graph_login(..., call = call)
+
+  withCallingHandlers(
+    Microsoft365R::get_team(
+      ...
+    ),
+    error = function(cnd) abort_ms_graph_login_error(cnd, call = call)
   )
 }
 

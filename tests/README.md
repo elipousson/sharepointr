@@ -16,6 +16,9 @@ SHAREPOINTR_TEST_SITE_URL=https://contoso.sharepoint.com/sites/sharepointr-tests
 # Run tests that create, change, or delete lists, libraries, files, and items
 SHAREPOINTR_TEST_WRITE=true
 
+# Needed when tests run outside an interactive session (Rscript, CI, agents)
+SHAREPOINTR_TEST_LIVE=true
+
 # Optional
 SHAREPOINTR_TEST_TEAM=My Team            # Teams test (interactive only)
 SHAREPOINTR_TEST_PLAN_ID=abc123          # Planner tests
@@ -26,6 +29,13 @@ With only `SHAREPOINTR_TEST_SITE_URL` set, read-only live tests run and write
 tests skip. `SHAREPOINTR_TEST_PLAN_ID` must be a plan in the Microsoft 365
 group connected to the test site. The Teams test only runs in an interactive
 session, since getting a team can start a new browser login.
+
+Live tests skip unless the session is interactive, service-principal
+credentials are set, or `SHAREPOINTR_TEST_LIVE=true`. They also skip if port
+1410 is in use. A stale cached login can start a browser login that never
+finishes and keeps that port, which makes every later login on the machine
+fail with `address already in use`. Find the process with
+`lsof -nP -iTCP:1410` and stop it.
 
 Tests that need files upload them to the shared test folder: Word and Excel
 files bundled with the officer and readxl packages, under names with an

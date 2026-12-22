@@ -62,7 +62,62 @@ ms_graph_test_login_args <- function() {
   )
 }
 
+#' Is something already listening on the local login port?
+#'
+#' AzureAuth listens on port 1410 for the browser redirect of an interactive
+#' login. If an earlier login is still waiting there, a new login fails with
+#' `createTcpServer: address already in use`.
+#' @noRd
+ms_login_port_in_use <- function(port = 1410L) {
+  con <- tryCatch(
+    suppressWarnings(socketConnection(
+      "127.0.0.1",
+      port = port,
+      open = "r+",
+      timeout = 1
+    )),
+    error = function(cnd) NULL
+  )
+
+  if (is.null(con)) {
+    return(FALSE)
+  }
+
+  close(con)
+  TRUE
+}
+
+#' Skip live tests that could start a login nobody can finish
+#'
+#' A cached login can be stale (the refresh token expired, so the cached token
+#' is deleted on the first refresh) and the next login then opens an
+#' interactive flow that waits forever for a browser redirect and keeps the
+#' local port. Live tests only run in an interactive session, with
+#' service-principal credentials, or if `SHAREPOINTR_TEST_LIVE` is "true".
+#' @noRd
+skip_if_live_login_unsafe <- function() {
+  skip_if_not(
+    interactive() ||
+      has_ms_graph_service_principal() ||
+      identical(tolower(Sys.getenv("SHAREPOINTR_TEST_LIVE")), "true"),
+    paste(
+      "Live tests need an interactive session, service-principal",
+      "credentials, or SHAREPOINTR_TEST_LIVE=true"
+    )
+  )
+
+  skip_if(
+    !has_ms_graph_service_principal() && ms_login_port_in_use(),
+    paste(
+      "Port 1410 (the local Microsoft login redirect) is in use; find the",
+      "process with `lsof -nP -iTCP:1410` and stop it"
+    )
+  )
+}
+
 skip_if_no_ms_graph_credentials <- function() {
+  skip_if_live_login_unsafe()
+
   skip_if_not(
     has_cached_ms_graph_login() || has_ms_graph_service_principal(),
     message = paste(
@@ -204,6 +259,7 @@ skip_if_no_test_site <- function() {
 
   site_url <- Sys.getenv("SHAREPOINTR_TEST_SITE_URL")
   skip_if(!nzchar(site_url), "SHAREPOINTR_TEST_SITE_URL is not set")
+  skip_if_live_login_unsafe()
 
   if (is.null(sp_test_state[["site"]])) {
     sp_test_state[["site"]] <- local_ms_site_or_false(site_url)

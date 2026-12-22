@@ -137,6 +137,8 @@ get_sp_site <- function(
   }
 
   # Get site
+  check_ms_graph_login(..., call = call)
+
   site <- withCallingHandlers(
     Microsoft365R::get_sharepoint_site(
       site_url = site_url,
@@ -144,24 +146,7 @@ get_sp_site <- function(
       site_id = site_id,
       ...
     ),
-    error = function(cnd) {
-      msg <- cnd$message
-      if (grepl("refresh token", msg, fixed = TRUE)) {
-        cli_abort(
-          c(
-            "{msg}",
-            "i" = "Re-authenticate interactively with
-            {.fn Microsoft365R::get_sharepoint_site}, or clear cached tokens
-            with {.run AzureAuth::clean_token_directory()}."
-          ),
-          call = call
-        )
-      }
-      cli_abort(
-        msg,
-        call = call
-      )
-    }
+    error = function(cnd) abort_ms_graph_login_error(cnd, call = call)
   )
 
   # Optionally save site object to file

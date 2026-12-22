@@ -121,3 +121,46 @@ test_that("other login errors keep their message", {
 
   expect_error(get_ms_team(team_name = "x"), "Team 'x' not found")
 })
+
+# These tests use a fake login in a temporary AzureR directory (see
+# `local_fake_graph_login()`) to follow what happens after a refresh token
+# expires. Nothing is sent to Microsoft.
+
+test_that("a cached login that has expired still passes while its token file exists", {
+  local_interactive(FALSE)
+  login <- local_fake_graph_login()
+  expire_fake_graph_login(login)
+
+  expect_no_error(check_ms_graph_login(tenant = "contoso"))
+})
+
+test_that("a failed refresh deletes the token, so the next login would open a browser", {
+  local_interactive(FALSE)
+  login <- local_fake_graph_login()
+  expect_true(has_cached_graph_login("contoso"))
+
+  expire_fake_graph_login(login)
+  # AzureAuth prints the endpoint error with try(); keep it out of the output
+  withr::local_options(try.outFile = file(nullfile(), "w"))
+  expect_error(login$token$refresh(), "Unable to refresh token")
+
+  # AzureAuth deleted the token file but "graph_logins.json" still lists it
+  dir <- Sys.getenv("R_AZURE_DATA_DIR")
+  expect_identical(list.files(dir), "graph_logins.json")
+  expect_error(AzureGraph::list_graph_logins())
+
+  # Without a usable login Microsoft365R would call create_graph_login() and
+  # AzureAuth would wait for a browser redirect, so sharepointr stops first
+  expect_false(has_cached_graph_login("contoso"))
+  expect_error(
+    check_ms_graph_login(tenant = "contoso"),
+    class = "sharepointr_error_no_login"
+  )
+  expect_error(
+    get_sp_site(
+      site_url = "https://contoso.sharepoint.com/sites/x",
+      tenant = "contoso"
+    ),
+    class = "sharepointr_error_no_login"
+  )
+})

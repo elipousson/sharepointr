@@ -8,7 +8,11 @@
 \usage{
 AzureR_config_ls(path = NULL, glob = "*.json")
 
-AzureR_config_delete(path = NULL, filename = "graph_logins.json")
+AzureR_config_delete(
+  path = NULL,
+  filename = "graph_logins.json",
+  backup = TRUE
+)
 }
 \arguments{
 \item{path}{Path to configuration directory for AzureR package where the JSON
@@ -20,12 +24,16 @@ folder for \code{rappdirs::user_cache_dir("AzureR")} (for Windows) or
 
 \item{filename}{Filename to delete from configuration directory. Defaults to
 "graph_logins.json". Set to \code{NULL} if path contains a file name.}
+
+\item{backup}{If \code{TRUE} (default), copy the file to the same directory with
+a time stamp added to the file name (e.g.
+"graph_logins.json.20261222-101500.bak") before deleting it.}
 }
 \value{
 For \code{\link[=AzureR_config_ls]{AzureR_config_ls()}}, a character vector of file paths
 matching \code{glob} in the AzureR configuration directory. For
 \code{\link[=AzureR_config_delete]{AzureR_config_delete()}}, invisibly returns the path to the deleted
-file.
+file. If a backup was made, its path is the "backup" attribute.
 }
 \description{
 \code{\link[=AzureR_config_ls]{AzureR_config_ls()}} uses \code{\link[rappdirs:user_config_dir]{rappdirs::user_config_dir()}} and \code{\link[fs:dir_ls]{fs::dir_ls()}} to
@@ -33,4 +41,10 @@ list files from the AzureR configuration directory. \code{\link[=AzureR_config_d
 uses \code{\link[fs:file_delete]{fs::file_delete()}} to remove the "graph_logins.json" configuration file
 if needed. Use this function with caution but it may be an option to address
 a "Unable to refresh token" error.
+}
+\details{
+The file is deleted permanently (it does not go to the trash or recycle
+bin), so by default a backup copy is saved next to it first. The file only
+lists the cached logins: the cached token files in the same directory are
+not deleted. Use \code{\link[AzureAuth:clean_token_directory]{AzureAuth::clean_token_directory()}} to delete those.
 }

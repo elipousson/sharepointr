@@ -1,5 +1,5 @@
-# Graph permission resources shaped like live responses (see
-# dev/test-permissions-read.R), with a fictional tenant
+# Graph permission resources shaped like live responses (recorded
+# 2026-12-17), with a fictional tenant
 
 graph_site_group_permission <- function(name, id, role, inherited = FALSE) {
   permission <- list(
